@@ -1,0 +1,9 @@
+{
+  "name": "writing-style",
+  "description": "Direct, brief style for commit messages, PR and MR descriptions, issue and review comments",
+  "author": {
+    "name": "ayuvlasenko"
+  },
+  "homepage": "https://github.com/ayuvlasenko/agentfiles",
+  "repository": "https://github.com/ayuvlasenko/agentfiles"
+}

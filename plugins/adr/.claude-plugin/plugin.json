@@ -1,0 +1,9 @@
+{
+  "name": "adr",
+  "description": "Research, agree and write an Architecture Decision Record together with the user",
+  "author": {
+    "name": "ayuvlasenko"
+  },
+  "homepage": "https://github.com/ayuvlasenko/agentfiles",
+  "repository": "https://github.com/ayuvlasenko/agentfiles"
+}

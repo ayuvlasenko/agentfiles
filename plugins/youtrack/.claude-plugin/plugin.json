@@ -1,0 +1,9 @@
+{
+  "name": "youtrack",
+  "description": "Read, search and update YouTrack issues through a bundled CLI",
+  "author": {
+    "name": "ayuvlasenko"
+  },
+  "homepage": "https://github.com/ayuvlasenko/agentfiles",
+  "repository": "https://github.com/ayuvlasenko/agentfiles"
+}

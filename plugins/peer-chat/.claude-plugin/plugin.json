@@ -1,0 +1,9 @@
+{
+  "name": "peer-chat",
+  "description": "Work on a task together with a second coding agent from another model family in a T3 Code thread",
+  "author": {
+    "name": "ayuvlasenko"
+  },
+  "homepage": "https://github.com/ayuvlasenko/agentfiles",
+  "repository": "https://github.com/ayuvlasenko/agentfiles"
+}

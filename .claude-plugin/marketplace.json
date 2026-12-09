@@ -1,0 +1,39 @@
+{
+  "name": "agentfiles",
+  "description": "Skills for coding agents: course correction, pair work with a second agent, ADRs, review guides, YouTrack, writing style",
+  "owner": {
+    "name": "ayuvlasenko"
+  },
+  "plugins": [
+    {
+      "name": "thinking",
+      "source": "./plugins/thinking",
+      "description": "Course correction and investigation: clear up a confusion, reset an approach that is not working, find the root cause of a failure"
+    },
+    {
+      "name": "peer-chat",
+      "source": "./plugins/peer-chat",
+      "description": "Work on a task together with a second coding agent from another model family in a T3 Code thread"
+    },
+    {
+      "name": "adr",
+      "source": "./plugins/adr",
+      "description": "Research, agree and write an Architecture Decision Record together with the user"
+    },
+    {
+      "name": "review-guide",
+      "source": "./plugins/review-guide",
+      "description": "Explain a merge request, pull request or branch diff to the person who has to review it"
+    },
+    {
+      "name": "youtrack",
+      "source": "./plugins/youtrack",
+      "description": "Read, search and update YouTrack issues through a bundled CLI"
+    },
+    {
+      "name": "writing-style",
+      "source": "./plugins/writing-style",
+      "description": "Direct, brief style for commit messages, PR and MR descriptions, issue and review comments"
+    }
+  ]
+}

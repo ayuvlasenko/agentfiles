@@ -1,0 +1,201 @@
+#!/bin/bash
+set -uo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+Usage:
+  peer-chat wait <backup-thread> [--timeout SECONDS]
+      Active agent: block until the backup answers. Returns on a new message in
+      your own thread, a new "[peer chat" message in the backup's thread, the end
+      of the backup's turn, or the timeout (default 240).
+  peer-chat watch <active-thread> [--checkout PATH] [--timeout SECONDS]
+      Backup: block while the active agent works. Returns on a new commit in the
+      checkout (default: the current directory), a new message in your own
+      thread, the end of the active agent's turn, or the timeout (default 540).
+  peer-chat send <thread> <message-file>
+      Send the file's text to a thread through the t3 CLI. A busy thread gets it
+      as its next turn, an idle one starts a turn.
+
+Every command prints "event: <name>" first. Your own thread id comes from
+T3CODE_THREAD_ID, which T3 Code sets in every Claude Code and Codex shell.
+EOF
+  exit 2
+}
+
+die() {
+  echo "peer-chat: $*" >&2
+  exit 1
+}
+
+busy_statuses=' preparing queued starting running waiting '
+
+thread_json() {
+  t3 thread show "$1" --json "${@:2}" 2>/dev/null
+}
+
+thread_state() {
+  thread_json "$1" | jq -r '[.thread.status // "", .thread.latestRunId // "", .thread.itemCount // 0] | @tsv'
+}
+
+message_keys() {
+  thread_json "$1" --messages "$2" |
+    jq -r '.messages[]? | [.role, .runId, (.text | length), (.text[0:160] | gsub("\\s+"; " "))] | @tsv'
+}
+
+new_keys() {
+  grep -Fxv -f <(printf '%s\n' "$2" | grep -v '^$') <<<"$1" | grep -v '^$'
+}
+
+message_text() {
+  thread_json "$1" --messages "$2" |
+    jq -r --arg role "$3" --arg prefix "$4" \
+      '[.messages[]? | select(.role == $role and (.text | startswith($prefix)))] | last | .text // empty'
+}
+
+is_busy() {
+  [[ $busy_statuses == *" $1 "* ]]
+}
+
+require_thread() {
+  local out
+  out=$(t3 thread show "$1" --json 2>&1 >/dev/null) && return
+  [[ -n $out ]] || out="no output"
+  die "cannot read thread $1 through the t3 CLI: ${out%%$'\n'*}
+In Codex, run this command with sandbox_permissions \"require_escalated\"; the user's rule approves it."
+}
+
+parse_options() {
+  timeout=$1
+  checkout=$PWD
+  shift
+  while (($#)); do
+    case $1 in
+      --timeout) timeout=${2:?}; shift 2 ;;
+      --checkout) checkout=${2:?}; shift 2 ;;
+      *) usage ;;
+    esac
+  done
+  [[ $timeout =~ ^[0-9]+$ ]] || die "--timeout takes whole seconds"
+}
+
+report() {
+  echo "event: $1"
+  [[ -n ${2:-} ]] && printf '%s\n' "$2"
+  exit 0
+}
+
+cmd_wait() {
+  local peer=$1 self_base peer_base self_items peer_status peer_run peer_items
+  local status run items fresh text started=$SECONDS tick=0
+  shift
+  parse_options 240 "$@"
+  require_thread "$peer"
+  self_base=$(message_keys "$self" 30)
+  peer_base=$(message_keys "$peer" 30)
+  self_items=$(thread_json "$self" | jq -r '.thread.itemCount // 0')
+  IFS=$'\t' read -r peer_status peer_run peer_items <<<"$(thread_state "$peer")"
+  [[ -n $peer_status ]] || die "cannot read thread $peer"
+
+  while ((SECONDS - started < timeout)); do
+    sleep 3
+    tick=$((tick + 1))
+    if ((tick % 2 == 0)); then
+      items=$(thread_json "$self" | jq -r '.thread.itemCount // 0')
+      if [[ $items != "$self_items" ]]; then
+        self_items=$items
+        fresh=$(new_keys "$(message_keys "$self" 10)" "$self_base" | awk -F '\t' '$1 == "user"')
+        [[ -n $fresh ]] && report message "A new message reached your thread; it is delivered to you right after this command."
+      fi
+      continue
+    fi
+
+    IFS=$'\t' read -r status run items <<<"$(thread_state "$peer")"
+    [[ -n $status ]] || continue
+    if [[ $items != "$peer_items" ]]; then
+      peer_items=$items
+      fresh=$(new_keys "$(message_keys "$peer" 10)" "$peer_base" | awk -F '\t' '$1 == "assistant" && $4 ~ /^\[peer chat/')
+      if [[ -n $fresh ]]; then
+        text=$(message_text "$peer" 10 assistant "[peer chat")
+        report reply-in-backup-thread "$text"
+      fi
+    fi
+    if ! is_busy "$status" && { is_busy "$peer_status" || [[ $run != "$peer_run" ]]; }; then
+      report backup-turn-ended "The backup's turn ended ($status). Read its thread for what it wrote."
+    fi
+    if ! is_busy "$status" && [[ $run == "$peer_run" ]] && ((SECONDS - started >= 30)); then
+      report backup-idle "The backup has not started a turn in 30 seconds. Check that your message reached it."
+    fi
+    peer_status=$status
+  done
+  report timeout "No answer within $timeout seconds. Read the backup's thread, then wait again or go on."
+}
+
+cmd_watch() {
+  local active=$1 self_base self_items head status run items fresh started=$SECONDS tick=0 now subject
+  shift
+  parse_options 540 "$@"
+  require_thread "$active"
+  self_base=$(message_keys "$self" 30)
+  self_items=$(thread_json "$self" | jq -r '.thread.itemCount // 0')
+  head=$(git -C "$checkout" rev-parse HEAD 2>/dev/null)
+  IFS=$'\t' read -r status run items <<<"$(thread_state "$active")"
+  [[ -n $status ]] || die "cannot read thread $active"
+  is_busy "$status" || report active-idle "The active agent has no running turn. End your turn."
+
+  while ((SECONDS - started < timeout)); do
+    sleep 2
+    tick=$((tick + 1))
+    now=$(git -C "$checkout" rev-parse HEAD 2>/dev/null)
+    if [[ -n $head && -n $now && $now != "$head" ]]; then
+      subject=$(git -C "$checkout" log --format='%h %s' "$head..$now" 2>/dev/null)
+      report commit "New commits in $checkout:
+$subject"
+    fi
+    if ((tick % 5 == 0)); then
+      items=$(thread_json "$self" | jq -r '.thread.itemCount // 0')
+      if [[ $items != "$self_items" ]]; then
+        self_items=$items
+        fresh=$(new_keys "$(message_keys "$self" 10)" "$self_base" | awk -F '\t' '$1 == "user"')
+        [[ -n $fresh ]] && report message "A new message reached your thread; it is delivered to you right after this command."
+      fi
+    fi
+    ((tick % 10 == 5)) || continue
+
+    IFS=$'\t' read -r status run items <<<"$(thread_state "$active")"
+    [[ -n $status ]] || continue
+    is_busy "$status" || report active-turn-ended "The active agent's turn ended ($status)."
+  done
+  report timeout "The active agent is still working. Read its new activity, then watch again."
+}
+
+cmd_send() {
+  local thread=${1:?} file=${2:?} out
+  [[ -f $file ]] || die "no such file: $file"
+  out=$(t3 thread send --json "$thread" - <"$file" 2>&1) || die "send failed: $out"
+  report sent "$(jq -r '"delivery: \(.delivery // .status // "unknown")"' <<<"$out" 2>/dev/null)"
+}
+
+command -v t3 >/dev/null || die "the t3 CLI is not on PATH"
+command -v jq >/dev/null || die "jq is not on PATH"
+self=${T3CODE_THREAD_ID:-}
+
+case ${1:-} in
+  wait)
+    [[ -n $self ]] || die "T3CODE_THREAD_ID is not set; run this inside a T3 Code thread"
+    (($# >= 2)) || usage
+    shift
+    cmd_wait "$@"
+    ;;
+  watch)
+    [[ -n $self ]] || die "T3CODE_THREAD_ID is not set; run this inside a T3 Code thread"
+    (($# >= 2)) || usage
+    shift
+    cmd_watch "$@"
+    ;;
+  send)
+    (($# == 3)) || usage
+    shift
+    cmd_send "$@"
+    ;;
+  *) usage ;;
+esac

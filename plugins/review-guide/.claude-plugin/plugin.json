@@ -1,0 +1,9 @@
+{
+  "name": "review-guide",
+  "description": "Explain a merge request, pull request or branch diff to the person who has to review it",
+  "author": {
+    "name": "ayuvlasenko"
+  },
+  "homepage": "https://github.com/ayuvlasenko/agentfiles",
+  "repository": "https://github.com/ayuvlasenko/agentfiles"
+}

@@ -1,0 +1,351 @@
+#!/bin/bash
+set -euo pipefail
+
+KEYCHAIN_SERVICE=youtrack-mcp
+TOKEN_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/youtrack/token"
+
+usage() {
+  cat >&2 <<'EOF'
+Usage:
+  yt me                                    current user
+  yt issue <ID|URL>                        issue with fields, links, attachments, description, comments
+  yt attachments <ID|URL> <dir> [regex]    download attachments, print: path, size, where attached
+  yt history <ID|URL>                      timeline of field, link, tag, attachment and comment changes
+  yt search '<query>' [N]                  YouTrack query language search, N results (default 20)
+  yt fields <ID|URL|project>               project fields with their types and allowed values
+  yt saved [text]                          your saved searches, or all visible ones whose name matches text
+  yt get '/api/...'                        raw GET against the REST API, JSON
+  yt comment <ID|URL> [file]               add a Markdown comment from file or stdin
+  yt command [--check] <ID|URL> '<command>'
+                                           apply a YouTrack command; --check only parses it
+  yt login                                 store the token (interactive, for the human only)
+
+YOUTRACK_URL and YOUTRACK_TOKEN come from the environment, else from the mise
+config of the current directory. The token then falls back to the macOS Keychain
+(service youtrack-mcp) and to the file ~/.config/youtrack/token.
+EOF
+  exit 2
+}
+
+token() {
+  if [ -n "${YOUTRACK_TOKEN:-}" ]; then
+    printf '%s' "$YOUTRACK_TOKEN"
+    return
+  fi
+  if [ "$(uname)" = Darwin ] && security find-generic-password -a "$USER" -s "$KEYCHAIN_SERVICE" -w 2>/dev/null; then
+    return
+  fi
+  if [ -r "$TOKEN_FILE" ]; then
+    tr -d '\r\n' <"$TOKEN_FILE"
+    return
+  fi
+  echo "No YouTrack token found. The user must run: yt login" >&2
+  return 1
+}
+
+api() {
+  local path="$1"
+  shift
+  local auth body
+  auth=$(token) || exit 1
+  body=$(curl -sS -G --fail-with-body -m 30 \
+    -H "Authorization: Bearer $auth" \
+    -H 'Accept: application/json' \
+    "$@" "$YOUTRACK_URL$path") || {
+    [ -n "$body" ] && printf '%s\n' "$body" >&2
+    exit 1
+  }
+  printf '%s\n' "$body"
+}
+
+api_post() {
+  local path="$1"
+  local auth body
+  auth=$(token) || exit 1
+  body=$(curl -sS --fail-with-body -m 30 -X POST \
+    -H "Authorization: Bearer $auth" \
+    -H 'Accept: application/json' \
+    -H 'Content-Type: application/json' \
+    --data-binary @- "$YOUTRACK_URL$path") || {
+    [ -n "$body" ] && printf '%s\n' "$body" >&2
+    exit 1
+  }
+  printf '%s\n' "$body"
+}
+
+JQ_DEFS='
+def ts: if . == null then "-" else (. / 1000 | strflocaltime("%Y-%m-%d %H:%M")) end;
+def val:
+  if . == null then "-"
+  elif type == "array" then (if length == 0 then "-" else map(val) | join(", ") end)
+  elif type == "object" then (.presentation // .fullName // .name // .login // .text // tostring)
+  else tostring end;
+def linkname($l): (if $l.direction == "INWARD" then $l.linkType.targetToSource else $l.linkType.sourceToTarget end) // $l.linkType.name;
+def size:
+  if . < 1024 then "\(.) B"
+  elif . < 1048576 then "\(. / 1024 | floor) KB"
+  else "\(. / 104857.6 | floor / 10) MB" end;
+def where: if .comment then "comment by \(.comment.author.fullName // .comment.author.login) \(.comment.created | ts)" else "issue" end;
+def uniq_by(f): reduce .[] as $x ([]; if any(.[]; (f) == ($x | f)) then . else . + [$x] end);
+'
+
+LINK_FIELDS='links(direction,linkType(name,sourceToTarget,targetToSource),issues(idReadable,summary,resolved))'
+ATTACHMENT_FIELDS='attachments(id,name,size,url,removed,comment(author(login,fullName),created))'
+
+PROJECT_KEY='[0-9]*[A-Za-z][A-Za-z0-9_]*'
+
+issue_id() {
+  local id article
+  article=$(printf '%s' "$1" | grep -oE "$PROJECT_KEY-A-[0-9]+" | head -1) || true
+  if [ -n "$article" ]; then
+    echo "$article is a Knowledge Base article, not an issue. Read it with: yt get '/api/articles/$article?fields=summary,content'" >&2
+    exit 2
+  fi
+  id=$(printf '%s' "$1" | grep -oE "$PROJECT_KEY-[0-9]+" | head -1) || true
+  [ -n "$id" ] || { echo "Cannot parse an issue ID from: $1" >&2; exit 2; }
+  printf '%s' "$id" | tr '[:lower:]' '[:upper:]'
+}
+
+cmd_me() {
+  api /api/users/me --data-urlencode 'fields=login,fullName,email' | jq -r '"\(.fullName) (\(.login)) \(.email // "")"'
+}
+
+cmd_issue() {
+  [ $# -ge 1 ] || usage
+  local id
+  id=$(issue_id "$1")
+  local fields="idReadable,summary,description,created,updated,resolved,reporter(login,fullName),project(shortName,name),tags(name),customFields(name,value(name,login,fullName,text,presentation)),$LINK_FIELDS,$ATTACHMENT_FIELDS"
+  api "/api/issues/$id" --data-urlencode "fields=$fields" | jq -r "$JQ_DEFS"'
+    "# \(.idReadable) \(.summary)",
+    "\(env.YOUTRACK_URL)/issue/\(.idReadable)",
+    "",
+    "Project: \(.project.name) (\(.project.shortName))",
+    "Reporter: \(.reporter.fullName // .reporter.login // "-")",
+    "Created: \(.created | ts)  Updated: \(.updated | ts)  Resolved: \(.resolved | ts)",
+    (if (.tags | length) > 0 then "Tags: \(.tags | map(.name) | join(", "))" else empty end),
+    (.customFields[] | "\(.name): \(.value | val)"),
+    (if ([.links[] | select((.issues | length) > 0)] | length) > 0 then
+      "", "## Links",
+      (.links[] | select((.issues | length) > 0) as $l
+        | ($l.issues[] | "- \(linkname($l)): \(.idReadable) \(.summary)\(if .resolved then " (resolved)" else "" end)"))
+    else empty end),
+    ([.attachments[] | select(.removed | not)] | uniq_by([.name, .size]) |
+      if length > 0 then "", "## Attachments", (.[] | "- \(.name) (\(.size | size)), \(where)") else empty end),
+    "", "## Description", (.description // "-")
+  '
+  api "/api/issues/$id/comments" \
+    --data-urlencode 'fields=author(login,fullName),created,text,deleted' \
+    --data-urlencode '$top=200' | jq -r "$JQ_DEFS"'
+    map(select(.deleted | not)) |
+    if length == 0 then empty else
+      "", "## Comments (\(length))",
+      (.[] | "", "### \(.author.fullName // .author.login) - \(.created | ts)", (.text // ""))
+    end
+  '
+}
+
+cmd_attachments() {
+  [ $# -ge 2 ] && [ $# -le 3 ] || usage
+  local id dir list auth
+  id=$(issue_id "$1")
+  mkdir -p "$2"
+  dir=$(cd "$2" && pwd)
+  list=$(api "/api/issues/$id" --data-urlencode "fields=$ATTACHMENT_FIELDS" | jq -r --arg re "${3:-}" "$JQ_DEFS"'
+    [.attachments[] | select(.removed | not) | select($re == "" or (.name | test($re; "i")))]
+    | uniq_by([.name, .size])
+    | reduce .[] as $a ({seen: {}, out: []};
+        ($a.name | gsub("/"; "_")) as $n
+        | .out += [$a + {file: (if .seen[$n] then "\($a.id)-\($n)" else $n end)}]
+        | .seen[$n] = true)
+    | .out[]
+    | [.file, .url, (.size | size), where] | @tsv
+  ')
+  [ -n "$list" ] || { echo "No attachments on $id${3:+ match /$3/}" >&2; exit 1; }
+  auth=$(token) || exit 1
+  local file url size where
+  while IFS=$'\t' read -r file url size where; do
+    curl -sS --fail -m 120 -H "Authorization: Bearer $auth" -o "$dir/$file" "$YOUTRACK_URL$url"
+    printf '%s\t%s\t%s\n' "$dir/$file" "$size" "$where"
+  done <<<"$list"
+}
+
+cmd_history() {
+  [ $# -eq 1 ] || usage
+  local id
+  id=$(issue_id "$1")
+  api "/api/issues/$id/activities" \
+    --data-urlencode 'categories=IssueCreatedCategory,IssueResolvedCategory,ProjectCategory,SummaryCategory,DescriptionCategory,CustomFieldCategory,LinksCategory,TagsCategory,SprintCategory,AttachmentsCategory,CommentsCategory' \
+    --data-urlencode 'fields=timestamp,author(login,fullName),category(id),field(name),added(name,idReadable,login,fullName,text,presentation),removed(name,idReadable,login,fullName,text,presentation)' \
+    --data-urlencode '$top=1000' | jq -r "$JQ_DEFS"'
+    def excerpt: gsub("\\s+"; " ") | if length > 80 then .[0:80] + "..." else . end;
+    def item: if type == "object" then (.idReadable // .fullName // .name // .presentation // (.text // "" | excerpt)) else tostring end;
+    def items: if . == null then [] elif type == "array" then map(item) else [item] end;
+    .[]
+    | .category.id as $cat
+    | (.field.name // $cat) as $what
+    | (.removed | items) as $old
+    | (.added | items) as $new
+    | (if $cat == "IssueCreatedCategory" then "created"
+       elif $cat == "IssueResolvedCategory" then (if ($new | length) > 0 then "resolved" else "unresolved" end)
+       elif $cat == "DescriptionCategory" then "\($what): edited, \(.removed // "" | length) -> \(.added // "" | length) chars"
+       elif ($old | length) > 0 and ($new | length) > 0 then "\($what): \($old | join(", ")) -> \($new | join(", "))"
+       elif ($new | length) > 0 then "\($what): + \($new | join(", "))"
+       elif ($old | length) > 0 then "\($what): - \($old | join(", "))"
+       else $what end) as $change
+    | "\(.timestamp | ts)  \(.author.fullName // .author.login // "-")  \($change)"
+  '
+}
+
+cmd_search() {
+  [ $# -ge 1 ] || usage
+  local top="${2:-20}"
+  api /api/issues \
+    --data-urlencode "query=$1" \
+    --data-urlencode "\$top=$top" \
+    --data-urlencode "fields=idReadable,summary,updated,customFields(\$type,name,value(name,login,fullName)),$LINK_FIELDS" |
+    jq -r "$JQ_DEFS"'
+      .[]
+      | ([.customFields[] | select(."$type" == "StateIssueCustomField" and .value != null) | .value | val] | if length == 0 then "-" else join(" / ") end) as $state
+      | ([.customFields[] | select(."$type" == "SingleUserIssueCustomField" and .value != null)] | (map(select(.name == "Assignee")) + .) | first | .value | val) as $assignee
+      | ([.links[] | select((.issues | length) > 0) as $l | $l.issues[] | "\(linkname($l)) \(.idReadable)"] | if length == 0 then "-" else join(", ") end) as $links
+      | "\(.idReadable)\t\($state)\t\($assignee)\t\(.updated | ts)\t\(.summary)\t\($links)"
+    '
+}
+
+cmd_fields() {
+  [ $# -eq 1 ] || usage
+  local id
+  if printf '%s' "$1" | grep -qE "$PROJECT_KEY-[0-9]+"; then
+    id=$(issue_id "$1")
+  else
+    id=$(api /api/issues --data-urlencode "query=project: {$1}" --data-urlencode '$top=1' --data-urlencode 'fields=idReadable' | jq -r '.[0].idReadable // empty')
+    [ -n "$id" ] || { echo "No issues found in project: $1" >&2; exit 1; }
+  fi
+  api "/api/issues/$id" \
+    --data-urlencode 'fields=project(shortName,name),customFields(name,projectCustomField(field(fieldType(id)),bundle(values(name,archived),aggregatedUsers(login,fullName,banned))))' |
+    jq -r '
+      "Project: \(.project.name) (\(.project.shortName))",
+      (.customFields[]
+        | .projectCustomField as $p
+        | ($p.field.fieldType.id // "unknown") as $t
+        | ($t | sub("\\[.*\\]$"; "")) as $base
+        | (if $t | endswith("[*]") then "\($base), multi" else $base end) as $type
+        | (if $base == "user" then [$p.bundle.aggregatedUsers[]? | select(.banned | not) | "\(.fullName) (\(.login))"]
+           else [$p.bundle.values[]? | select(.archived | not) | .name] end) as $values
+        | "\(.name) (\($type))" + (if ($values | length) > 0 then ": " + ($values | join(" | ")) else "" end))
+    '
+}
+
+cmd_saved() {
+  [ $# -le 1 ] || usage
+  local out
+  if [ $# -eq 0 ]; then
+    out=$(api /api/users/me/savedQueries --data-urlencode 'fields=name,query' --data-urlencode '$top=500' |
+      jq -r '.[] | "\(.name)\t\(.query)"')
+    [ -n "$out" ] || { echo "You have no saved searches of your own. Search the shared ones: yt saved '<text>'" >&2; exit 1; }
+  else
+    out=$(api /api/savedQueries --data-urlencode 'fields=name,query,owner(login)' --data-urlencode '$top=5000' |
+      jq -r --arg re "$1" '.[] | select(.name | test($re; "i")) | "\(.name)\t\(.owner.login // "-")\t\(.query)"')
+    [ -n "$out" ] || { echo "No saved search name matches: $1" >&2; exit 1; }
+  fi
+  printf '%s\n' "$out"
+}
+
+cmd_get() {
+  [ $# -eq 1 ] || usage
+  case "$1" in
+    /api/*) ;;
+    *) echo "The path must start with /api/" >&2; exit 2 ;;
+  esac
+  api "$1" | jq .
+}
+
+cmd_comment() {
+  [ $# -ge 1 ] && [ $# -le 2 ] || usage
+  local id text
+  id=$(issue_id "$1")
+  if [ $# -eq 2 ]; then
+    text=$(cat -- "$2")
+  else
+    text=$(cat)
+  fi
+  [ -n "${text//[[:space:]]/}" ] || { echo "Empty comment, nothing sent" >&2; exit 2; }
+  jq -n --arg text "$text" '{text: $text}' |
+    api_post "/api/issues/$id/comments?fields=id" |
+    jq -r --arg id "$id" '"Commented on \($id): \(env.YOUTRACK_URL)/issue/\($id)#focus=Comments-\(.id).0-0"'
+}
+
+cmd_command() {
+  local check=false
+  if [ "${1:-}" = --check ]; then
+    check=true
+    shift
+  fi
+  [ $# -eq 2 ] || usage
+  local id body parsed
+  id=$(issue_id "$1")
+  body=$(jq -n --arg query "$2" --arg id "$id" '{query: $query, issues: [{idReadable: $id}]}')
+  parsed=$(printf '%s' "$body" | api_post '/api/commands/assist?fields=commands(description,error)')
+  printf '%s' "$parsed" | jq -r '.commands[] | "\(if .error then "ERROR: " else "" end)\(.description | gsub("<[^>]*>"; ""))"'
+  if printf '%s' "$parsed" | jq -e '(.commands | length) == 0 or any(.commands[]; .error)' >/dev/null; then
+    echo "Not applied: YouTrack rejects the command" >&2
+    exit 1
+  fi
+  $check && return
+  printf '%s' "$body" | api_post /api/commands >/dev/null
+  cmd_search "issue id: $id" 1
+}
+
+cmd_login() {
+  if [ "$(uname)" = Darwin ]; then
+    echo "Paste the YouTrack token (input is hidden):" >&2
+    security add-generic-password -U -a "$USER" -s "$KEYCHAIN_SERVICE" -w
+  else
+    local tok
+    printf 'Paste the YouTrack token (input is hidden): ' >&2
+    IFS= read -rs tok
+    echo >&2
+    [ -n "$tok" ] || { echo "Empty token, nothing stored" >&2; exit 1; }
+    (
+      umask 077
+      mkdir -p "$(dirname "$TOKEN_FILE")"
+      printf '%s\n' "$tok" >"$TOKEN_FILE"
+    )
+    chmod 600 "$TOKEN_FILE"
+    echo "Stored in $TOKEN_FILE" >&2
+  fi
+  cmd_me
+}
+
+load_mise_env() {
+  [ -z "${YOUTRACK_URL:-}" ] || [ -z "${YOUTRACK_TOKEN:-}" ] || return 0
+  command -v mise >/dev/null 2>&1 || return 0
+  local env
+  env=$(mise env --json </dev/null 2>/dev/null) || return 0
+  [ -n "${YOUTRACK_URL:-}" ] || YOUTRACK_URL=$(jq -r '.YOUTRACK_URL // empty' <<<"$env")
+  [ -n "${YOUTRACK_TOKEN:-}" ] || YOUTRACK_TOKEN=$(jq -r '.YOUTRACK_TOKEN // empty' <<<"$env")
+}
+
+[ $# -ge 1 ] || usage
+load_mise_env
+[ -n "${YOUTRACK_URL:-}" ] || {
+  echo "No YouTrack configured for $PWD: set YOUTRACK_URL in the environment or in [env] of the project's trusted mise config" >&2
+  exit 1
+}
+export YOUTRACK_URL="${YOUTRACK_URL%/}"
+cmd="$1"
+shift
+case "$cmd" in
+  me) cmd_me ;;
+  issue) cmd_issue "$@" ;;
+  attachments) cmd_attachments "$@" ;;
+  history) cmd_history "$@" ;;
+  search) cmd_search "$@" ;;
+  fields) cmd_fields "$@" ;;
+  saved) cmd_saved "$@" ;;
+  get) cmd_get "$@" ;;
+  comment) cmd_comment "$@" ;;
+  command) cmd_command "$@" ;;
+  login) cmd_login ;;
+  *) usage ;;
+esac
