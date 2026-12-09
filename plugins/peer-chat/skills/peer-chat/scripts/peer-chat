@@ -27,14 +27,17 @@ die() {
   exit 1
 }
 
-busy_statuses=' preparing queued starting running waiting '
-
 thread_json() {
   t3 thread show "$1" --json "${@:2}" 2>/dev/null
 }
 
 thread_state() {
-  thread_json "$1" | jq -r '[.thread.status // "", .thread.latestRunId // "", .thread.itemCount // 0] | @tsv'
+  thread_json "$1" | jq -r '.thread | [
+    .status // "",
+    .latestRunId // "none",
+    .itemCount // 0,
+    if .activeRunId != null or (.status | IN("preparing", "queued", "starting")) then "busy" else "free" end
+  ] | @tsv'
 }
 
 message_keys() {
@@ -50,10 +53,6 @@ message_text() {
   thread_json "$1" --messages "$2" |
     jq -r --arg role "$3" --arg prefix "$4" \
       '[.messages[]? | select(.role == $role and (.text | startswith($prefix)))] | last | .text // empty'
-}
-
-is_busy() {
-  [[ $busy_statuses == *" $1 "* ]]
 }
 
 require_thread() {
@@ -85,15 +84,15 @@ report() {
 }
 
 cmd_wait() {
-  local peer=$1 self_base peer_base self_items peer_status peer_run peer_items
-  local status run items fresh text started=$SECONDS tick=0
+  local peer=$1 self_base peer_base self_items peer_status peer_run peer_items peer_turn
+  local status run items turn fresh text started=$SECONDS tick=0
   shift
   parse_options 240 "$@"
   require_thread "$peer"
   self_base=$(message_keys "$self" 30)
   peer_base=$(message_keys "$peer" 30)
   self_items=$(thread_json "$self" | jq -r '.thread.itemCount // 0')
-  IFS=$'\t' read -r peer_status peer_run peer_items <<<"$(thread_state "$peer")"
+  IFS=$'\t' read -r peer_status peer_run peer_items peer_turn <<<"$(thread_state "$peer")"
   [[ -n $peer_status ]] || die "cannot read thread $peer"
 
   while ((SECONDS - started < timeout)); do
@@ -109,7 +108,7 @@ cmd_wait() {
       continue
     fi
 
-    IFS=$'\t' read -r status run items <<<"$(thread_state "$peer")"
+    IFS=$'\t' read -r status run items turn <<<"$(thread_state "$peer")"
     [[ -n $status ]] || continue
     if [[ $items != "$peer_items" ]]; then
       peer_items=$items
@@ -119,28 +118,28 @@ cmd_wait() {
         report reply-in-backup-thread "$text"
       fi
     fi
-    if ! is_busy "$status" && { is_busy "$peer_status" || [[ $run != "$peer_run" ]]; }; then
+    if [[ $turn == free ]] && { [[ $peer_turn == busy ]] || [[ $run != "$peer_run" ]]; }; then
       report backup-turn-ended "The backup's turn ended ($status). Read its thread for what it wrote."
     fi
-    if ! is_busy "$status" && [[ $run == "$peer_run" ]] && ((SECONDS - started >= 30)); then
+    if [[ $turn == free && $run == "$peer_run" ]] && ((SECONDS - started >= 30)); then
       report backup-idle "The backup has not started a turn in 30 seconds. Check that your message reached it."
     fi
-    peer_status=$status
+    peer_turn=$turn
   done
   report timeout "No answer within $timeout seconds. Read the backup's thread, then wait again or go on."
 }
 
 cmd_watch() {
-  local active=$1 self_base self_items head status run items fresh started=$SECONDS tick=0 now subject
+  local active=$1 self_base self_items head status run items turn fresh started=$SECONDS tick=0 now subject
   shift
   parse_options 540 "$@"
   require_thread "$active"
   self_base=$(message_keys "$self" 30)
   self_items=$(thread_json "$self" | jq -r '.thread.itemCount // 0')
   head=$(git -C "$checkout" rev-parse HEAD 2>/dev/null)
-  IFS=$'\t' read -r status run items <<<"$(thread_state "$active")"
+  IFS=$'\t' read -r status run items turn <<<"$(thread_state "$active")"
   [[ -n $status ]] || die "cannot read thread $active"
-  is_busy "$status" || report active-idle "The active agent has no running turn. End your turn."
+  [[ $turn == busy ]] || report active-idle "The active agent has no running turn. End your turn."
 
   while ((SECONDS - started < timeout)); do
     sleep 2
@@ -161,9 +160,9 @@ $subject"
     fi
     ((tick % 10 == 5)) || continue
 
-    IFS=$'\t' read -r status run items <<<"$(thread_state "$active")"
+    IFS=$'\t' read -r status run items turn <<<"$(thread_state "$active")"
     [[ -n $status ]] || continue
-    is_busy "$status" || report active-turn-ended "The active agent's turn ended ($status)."
+    [[ $turn == busy ]] || report active-turn-ended "The active agent's turn ended ($status)."
   done
   report timeout "The active agent is still working. Read its new activity, then watch again."
 }

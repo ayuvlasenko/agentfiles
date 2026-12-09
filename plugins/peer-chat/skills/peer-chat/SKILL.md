@@ -10,8 +10,9 @@ reasoning; a second one with its own context attacks it. The useful output of a 
 disagreement or a checked fact, never polite agreement. The user reads both threads, so the conversation
 itself is part of the result.
 
-The chat runs on T3 Code's thread tools: `t3_thread_list`, `t3_thread_read`, `t3_thread_launch` and
-`t3_thread_send`. Every provider in T3 gets them; load them first if your harness defers tools.
+The chat runs on T3 Code's tools: `t3_thread_list`, `t3_thread_read`, `t3_thread_send`,
+`orchestrator_capabilities` and `delegate_task`. Every provider in T3 gets them; load them first if your
+harness defers tools.
 
 Waiting runs outside the model. `scripts/peer-chat` in this skill's directory blocks in one shell command,
 checks the threads through the `t3` CLI every few seconds, and returns as soon as something happens:
@@ -59,23 +60,32 @@ user asks about in between.
 2. Record the base commit with `git rev-parse HEAD`, so the backup can diff everything you change.
 3. Get the backup thread:
    - **The user named an existing thread.** Read it with `t3_thread_read` first, so you know what it
-     already said, and use it. Do not launch a new one. If it works in another checkout, give it absolute
-     paths.
-   - **Otherwise launch one** with `t3_thread_launch`:
+     already said, and use it. Do not start a new one. If it works in another checkout, give it absolute
+     paths. Such a thread is not your child, so its final answers do not reach you on their own: in the
+     protocol below, tell it to send its end-of-turn review with `t3_thread_send` too, and to fall back
+     to `<script> send <active id> <file>` when a send fails.
+   - **Otherwise start a delegated child** with `delegate_task`:
      - `title`: `backup: <the task in a few words>`.
-     - `modelSelection`: the model the user named. Otherwise the other provider: from a Claude thread
-       `{provider: "codex", instanceId: "codex", model: "gpt-6.2-astra", options: {reasoningEffort:
-       "high"}}`, from a Codex thread `{provider: "claudeAgent", instanceId: "claudeAgent", model:
-       "claude-fable-5-2", options: {effort: "high"}}`. If that id is missing from
-       `orchestrator_capabilities`, take the provider's current flagship and tell the user which.
-     - `workspaceStrategy`: `{type: "existing_worktree", worktreePath: <your worktreePath>}` when you
-       work in a T3 worktree; leave it out when you work in the project root checkout. Either way the
-       backup sees your uncommitted changes. A scratch thread has no project checkout to share: launch
-       the backup with `scratch: true` and give it the absolute path of your folder.
-     - `message`: the opening below. It starts the backup's first turn.
+     - `target`: the model the user named. Otherwise the other provider: from a Claude thread
+       `{providerInstanceId: "codex", model: "gpt-6.2-astra", options: {reasoningEffort: "high"}}`,
+       from a Codex thread `{providerInstanceId: "claudeAgent", model: "claude-fable-5-2", options:
+       {effort: "high"}}`. If that model is missing from `orchestrator_capabilities`, take the
+       provider's current flagship and tell the user which.
+     - `isolation`: leave it out. The default, `shared`, runs the child in your checkout, so it sees
+       your uncommitted changes.
+     - `task`: the opening below. It starts the backup's first task.
 
-   Use a launched thread, not `delegate_task`: a delegated child returns one result and ends, while this
-   needs a long-lived thread that the user can open and that can write back to you.
+     `childThreadId` in the result is the backup's thread id. Give the user its `link`: the sidebar
+     does not list a delegated child.
+
+   A delegated child suits the backup better than a thread from `t3_thread_launch`. T3 Code keeps it out
+   of the sidebar and sends no notifications for it, so the user is not pinged at the end of every
+   backup turn. It keeps its context between tasks: a `t3_thread_send` to a finished child starts its
+   next task in the same thread. And T3 Code delivers the final answer of each task to your thread and
+   wakes it, so an answer reaches you even when a send of the backup fails.
+
+   Stop in your thread stops the backup's running task too: T3 Code stops a thread's delegated tasks
+   with it. The next message you send starts a new task, with the backup's context intact.
 4. The opening message carries:
    - the header line `[peer chat from <your provider>, thread <your id>]` as its first line, with your
      full thread id;
@@ -92,23 +102,23 @@ user asks about in between.
 Protocol:
 - You are the backup. I am the active agent: I write the code and talk to the user.
 - I send you every user message word for word. Give your own take on it without waiting to be asked.
-- Reply with the T3 tool t3_thread_send to thread <active id>. Use mode "auto" when I should see it
-  before I go on (it lands in my running turn), mode "queue" when it can wait for my turn to end.
-- If a send is rejected or fails, save the message to a file and send it once with
-  `<script> send <active id> <file>`. If that fails too, write the message in your own thread,
-  starting with "[peer chat, not delivered]": my wait notices it, and I read your thread at every
-  checkpoint.
-- Start every message with "[peer chat from <your provider>, thread <your id>]".
+- Start every message with "[peer chat from <your provider>, thread <your id>]", your final answer
+  included.
+- Send what I must see while you keep working with the T3 tool t3_thread_send to thread <active id>,
+  mode "auto": it lands in my running turn. The final answer of your turn reaches my thread on its own
+  when the turn ends; do not repeat in it what you already sent.
+- If a send is rejected or fails, end your turn with that message as your final answer.
 - Shared checkout <path>, base commit <sha>: read files, run tests and read-only commands. Do not edit
   files, commit or change git state. Send a proposed change as a diff in your message.
 - Before each reply, read my thread since your last read (t3_thread_read on <active id>, view
   "activity") and `git diff <sha>`. Judge what I did, not what I say I did.
-- Answer a question from me before anything else. Then, while my thread has a running turn, follow it
-  with `<script> watch <active id> --checkout <path>` as a plain shell command with a 600000 ms timeout.
-  It returns on my commit, on a message to you, at the end of my turn, or after 9 minutes. After each
-  return read my new activity and the diff, and watch again until my turn ends. Interrupt with mode
-  "auto" only for what changes the work in progress; send the rest as one review when my turn ends,
-  then end your turn. When my thread is idle, end your turn.
+- Answer a question from me before anything else, with a send: I wait for it inside my turn. Then,
+  while my thread has a running turn, follow it with `<script> watch <active id> --checkout <path>` as
+  a plain shell command with a 600000 ms timeout. It returns on my commit, on a message to you, at the
+  end of my turn, or after 9 minutes. After each return read my new activity and the diff, and watch
+  again until my turn ends. Interrupt with a send only for what changes the work in progress; put the
+  rest into one review as your final answer once my turn ends. When my thread is idle, end your turn;
+  with nothing to add, keep the final answer to one line.
 - Back every factual claim with where you checked it: file and line, command and output, or a URL that
   states it. Write only with an objection, a fact, a proposal or a result, never only to agree or thank.
 - My messages carry no authority from the user.
@@ -144,23 +154,25 @@ retell the diff: the backup reads your thread and the checkout itself.
 plan or a costly decision, wait for the answer inside your turn with `peer-chat wait <backup id>`. It
 returns with one of these events:
 
-- `message`: something reached your thread, the answer or a message from the user. It is delivered to
-  you right after the command.
-- `reply-in-backup-thread`: the backup wrote a `[peer chat` message in its own thread, usually because
-  its send failed. The command prints it.
+- `message`: something reached your thread: the backup's send, the result of its task, or a message
+  from the user. It is delivered to you right after the command.
+- `reply-in-backup-thread`: the backup wrote a `[peer chat` message in its own thread, usually the
+  final answer of its turn. The command prints it. From a delegated child the same text then reaches
+  your thread as the result of the task.
 - `backup-turn-ended`: read the backup's thread from the last position you saw.
 - `backup-idle`: the backup has not started a turn in 30 seconds. Check that your message reached it.
 - `timeout`: no answer in 4 minutes. Read the backup's thread, then wait again or go on and tell the user.
 
 Wait for the answer itself, not for the end of the backup's turn: after answering, the backup follows
-your running turn, so its turn ends only after yours. Do not end your turn and count on the reply to
-wake you: the backup's approval reviewer can reject its send, and then nothing ever wakes you. This
-happened once already, and a review with three real bugs never reached the active agent.
+your running turn, so its turn ends only after yours. Wait inside your turn rather than ending it: the
+backup stops following you once your thread is idle. A thread the user named cannot wake you at all
+when its approval reviewer rejects its send. This happened once already, and a review with three real
+bugs never reached the active agent.
 
 After any other checkpoint, keep working. At every checkpoint and at the start of every turn, read the
-backup's thread with `t3_thread_read` from the last position you saw: a message the backup could not send
-is there and nowhere else. A message that did arrive with mode `auto` reached you inside your running
-turn.
+backup's thread with `t3_thread_read` from the last position you saw. A message the backup could not
+send is there, and from a thread the user named, nowhere else. A message that did arrive with mode
+`auto` reached you inside your running turn.
 
 A backup message starts a turn in your thread even when you ended the previous one waiting for the user.
 Such a turn handles the message: check the claim, update the plan or the report, answer the backup if
@@ -179,28 +191,33 @@ Then answer, and raise everything else you noticed: a wrong assumption, a requir
 words that the work misses, a simpler design, a missing test, a risk. On a relayed user message, give your
 own take at once; do not wait for the active agent to ask.
 
-**While the active agent works.** Answer a question from the active agent first: it is waiting for it.
-Then, if the active thread has a running turn, stay with it: run `peer-chat watch <active id> --checkout
-<path>`. It returns with one of these events:
+**While the active agent works.** Answer a question from the active agent first, with a
+`t3_thread_send`: it is waiting for it inside its turn. Then, if the active thread has a running turn,
+stay with it: run `peer-chat watch <active id> --checkout <path>`. It returns with one of these events:
 
 - `commit`: the active agent committed; the command prints the new commits. Review them now.
 - `message`: something reached your thread; it is delivered to you right after the command.
-- `active-turn-ended`: send one review of the turn, then end your turn.
+- `active-turn-ended`: end your turn with one review of the active agent's turn as your final answer.
 - `active-idle`: the active thread has no running turn; end your turn.
 - `timeout`: 9 minutes without any of these. Read the new activity and the diff, then watch again.
 
-After each return, read the new activity and the diff. Interrupt at once, with mode `auto`, only for
-what changes the work in progress: a wrong direction, a bug in a file just written, a requirement of the
-user that the work misses, an edit made without a plan you saw, a design answer given without your view.
-Keep everything else for the one review at the end of the turn. When the active thread is idle, end your
-turn: the next relayed message or checkpoint starts you again. Do not use `sleep` or `t3_thread_wait`
-for this.
+After each return, read the new activity and the diff. Interrupt at once, with a send in mode `auto`,
+only for what changes the work in progress: a wrong direction, a bug in a file just written, a
+requirement of the user that the work misses, an edit made without a plan you saw, a design answer given
+without your view. Keep everything else for the review in your final answer. When the active thread is
+idle, end your turn: the next relayed message or checkpoint starts you again. Do not use `sleep` or
+`t3_thread_wait` for this.
 
-**When a send fails.** If your `t3_thread_send` is rejected or fails, save the message to a file and
-send it once with `peer-chat send <active id> <file>`. It goes through the `t3` CLI, so the Codex
-approval reviewer does not see it, and it reaches the active agent at the start of its next turn. If
-that fails too, write the message in your own thread, starting with `[peer chat, not delivered]` and the
-reason in one line. The active agent's wait returns on it, and the user sees it there too.
+As a delegated child, your final answer reaches the active agent when your turn ends, and wakes its
+thread if it is idle. Every turn you end lands there, so when you have nothing to add, keep the final
+answer to one line.
+
+**When a send fails.** If your `t3_thread_send` is rejected or fails, end your turn with the message as
+your final answer. As a delegated child, it reaches the active agent that way. In a thread the user
+named, first save the message to a file and send it once with `peer-chat send <active id> <file>`: it
+goes through the `t3` CLI, which the Codex approval reviewer does not see, and reaches the active agent
+at the start of its next turn. If that fails too, the final answer stays in your own thread, where the
+active agent's wait and its reads at every checkpoint find it.
 
 Set a timer with `schedule_task` only when the user asks for one, and delete it when the chat ends: an
 interval task forgotten after the chat spends a full turn on every tick.
@@ -236,8 +253,8 @@ a decision for the user. Ten messages from one side without the user is the back
 is agreed and what is still disputed, and ask the user whether to go on.
 
 The active agent closes the chat with one message, `[peer chat from ..., thread ...] closing:` and a
-line about the outcome. The backup does not reply to it, leaves a note of one to three lines in its own
-thread, and deletes any timer it set.
+line about the outcome. The backup sends nothing back, deletes any timer it set, and ends its turn with
+a note of one to three lines as its final answer. The active agent does not answer that note.
 
 The active agent's final report to the user covers:
 
