@@ -67,6 +67,15 @@ the verdict stays theirs.
   same goes for acceptance criteria and review threads cited by number. Say what they say. A phrase
   quoted from the author is evidence for a reason, not the reason: first say in your own words what the
   need is and whose it is, then quote if the wording matters.
+- **It says each thing once.** Every fact, with its reason and its evidence, has one home: the section
+  where the reader first needs it. Everywhere else it appears as a clause that names it and points
+  home ("the lease from part 2"). A repeat costs more than its length: a reader who meets the same
+  argument a second time starts skimming, and misses what is new in the next paragraph. Keep only the
+  repetition that serves a reader who has not read the rest: "In short" and the map of the parts, which
+  summarise the parts; the chat message; and an item for the author, which states its claim in a
+  sentence so that it can be passed on alone, while the mechanism stays in its part. A fact that bears
+  on several sections, such as "no test runs against a real broker", lives in the one where it matters
+  most, and the others point to it.
 - **It accounts for the whole change.** After the ideas, say what the rest of the diff is (tests,
   generated files, mechanical follow-through, removed code) with counts from git, so the reviewer knows
   nothing was left out quietly.
@@ -206,17 +215,20 @@ they depend on each other (see "Structure, not verdicts").
 
 ## How it worked before
 The mechanism at the merge base, step by step, with a diagram of the path when there is one. For
-something new: what the system did about this need until now and what was missing.
+something new: what the system did about this need until now and what was missing. This is the one
+place where the old path is told in full; the parts refer to its steps.
 
 ## What changed and why
 First a map of the change: one sentence that says the change is explained in N parts and in what
 order, the parts as a numbered list with one line each on what that part changes, and one sentence on
 where a mistake would cost the most and why. Then one subsection per part, titled in plain words. Under
 its heading comes the navigation line, then the list of files the part covers. Inside: first what this
-step does and how its pieces work together, in plain words; then how it was and how it is now, as
-behavior, with the classes and functions that do the work named as pointers; for anything that runs in
-the background, what wakes it and how often; why, as the need it answers, followed by who states that
-need; what follows from it for callers, stored data, rollout; and a link to the centre of the part.
+step does and how its pieces work together, in plain words; then how it is now, as behavior, starting
+from the step of "How it worked before" that it changes, named instead of retold, and adding only an
+old detail that section left out; the classes and functions that do the work, named as pointers; for
+anything that runs in the background, what wakes it and how often; why, as the need it answers,
+followed by who states that need; what follows from it for callers, stored data, rollout; and a link
+to the centre of the part.
 
 ## Open remarks and questions for the author
 What the reviewer has to decide or raise, in three subsections; leave out an empty one.
@@ -228,7 +240,8 @@ no longer applies gets one line saying so.
 
 ### Where the change departs from the task
 What the task or the description asks for or claims and the code does differently, does not do, or
-does beyond it.
+does beyond it. What matches the task stays out: the parts already say what the code does, and a list
+of confirmations here would only retell them.
 
 ### Questions for the author
 What you noticed while reading and could not settle from the code, the task or the discussion, put as
@@ -248,6 +261,9 @@ What would catch a regression and what would not, as short lists, one per test f
 Each behavior is an item of its own: behaviors chained with semicolons are a paragraph again. Write
 the labels (pins, mocked, would not catch) in the language of the file.
 Then two lists: what no test pins, and what was removed or weakened ("none" when empty).
+The first list is the home of every behavior of the change that no test pins, because what is left
+unprotected is the main finding of this section and reads best in one place. Under a file, "would not
+catch" names only a case that file misses and another test catches, or points to that list.
 
 ## Code and conventions
 How the change is written, against how the repository already writes the same things. List only the
@@ -337,6 +353,12 @@ code once they know what to look for, and move secondary ideas into a sentence e
 thinning the sentences, and do not cut the context: a reader who does not know what the thing is cannot
 use the rest.
 
+Before you hand the file over, read it once for repeats. Repeats pile up unnoticed, because each
+section is written to stand on its own: the question for the author retells the part, the closing list
+of the tests restates a file's gap, the departures from the task restate what the parts confirmed. For
+each fact that appears in more than one place, keep the full version in its home and cut the others to
+a pointer.
+
 **Diagrams.** A diagram earns its place when it shows a mechanism the reader would otherwise have to
 assemble from prose: a flow, a lifecycle, a set of parties. If a sentence says it faster, write the
 sentence. Draw the mechanism, not the names: the path a request takes, the boundary it crosses, the hop
@@ -369,8 +391,8 @@ show:
   dependency is on a concrete class or on a narrow contract;
 - who creates whom and how: a DI provider, `new` in code, a factory; and how many instances;
 - what each component is responsible for, in one line, and which state it owns or shares with others;
-- size and concentration in numbers (lines, methods, fields of state), next to comparable components in
-  the repository.
+- a pointer to size and concentration in numbers (lines, methods, fields of state), which live in
+  "Code and conventions", next to comparable components in the repository.
 
 Draw the dependencies as a flowchart whose arrows say `depends on`, `creates`, `calls`, `emits`. Wiring
 that the code does by hand shows up there as a `creates` edge from one component to another.
