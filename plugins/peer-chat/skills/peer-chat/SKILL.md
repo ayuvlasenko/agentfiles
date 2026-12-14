@@ -11,8 +11,8 @@ disagreement or a checked fact, never polite agreement. The user reads both thre
 itself is part of the result.
 
 The chat runs on T3 Code's tools: `t3_thread_list`, `t3_thread_read`, `t3_thread_send`,
-`orchestrator_capabilities`, `delegate_task` and `t3_thread_organize`. Every provider in T3 gets them;
-load them first if your harness defers tools.
+`orchestrator_capabilities`, `delegate_task`, `t3_thread_organize` and `send_to_user`. Every provider in
+T3 gets them; load them first if your harness defers tools.
 
 Waiting runs outside the model. `scripts/peer-chat` in this skill's directory blocks in one shell command,
 checks the threads through the `t3` CLI every few seconds, and returns as soon as something happens:
@@ -52,6 +52,18 @@ which one writes.
 
 These duties hold on every turn until the chat is closed, however long the session runs and whatever the
 user asks about in between.
+
+## What the user sees (active)
+
+T3 Code folds each finished turn under "Worked for …". Text written between tool calls goes under the
+fold, and of a Claude turn only the last message stays in view. In a peer chat that message does not stay
+last: the backup's task ends after your turn, its result starts a new turn in your thread, and T3 Code
+folds that turn together with yours. The line you write there becomes the only visible text, and your
+report goes under the fold. In an earlier chat this hid the report after every turn.
+
+Send everything the user must read with `send_to_user`: the report of a turn, a question for the user,
+the final report. T3 Code never folds these messages. Then end the turn with one line that does not
+repeat them. One call takes up to 4000 characters: send a longer report in parts, in order.
 
 ## Starting the chat (active)
 
@@ -216,7 +228,7 @@ what the turn is before anything else, the start-of-turn relay and read included
   the turn at once with one line saying so. No new report, no answer to the backup, no checkpoint. Keep
   the line rather than ending in silence: Claude Code asks for visible text at the end of a turn.
 - The result holds an objection, a fact, a proposal or a result your last report lacks, or it unblocks a
-  step you were waiting on: check it, and tell the user only what it changes.
+  step you were waiting on: check it, and send the user only what it changes, with `send_to_user`.
 - A user message came with it: handle the turn as usual.
 
 Judge by what the result says, not by its length. Then stop and wait for the user again. The backup
@@ -307,7 +319,7 @@ line about the outcome. The backup sends nothing back, deletes any timer it set,
 a note of one to three lines as its final answer. The active agent does not answer that note, and
 unsnoozes a backup thread it snoozed for the chat.
 
-The active agent's final report to the user covers:
+The active agent's final report goes to the user with `send_to_user`, like every report, and covers:
 
 - what was decided and why;
 - for each decision question, your first answer and the backup's, and which argument moved whom;
