@@ -93,10 +93,10 @@ user asks about in between.
    - where to look: the checkout path, the files, the base commit;
    - the protocol block below, filled in, so a backup without this skill can follow it too. `<script>`
      is the absolute path of `scripts/peer-chat` in your skill directory;
-   - the first question. When the approach is still open, ask for the backup's own approach before you
-     show yours. An opening that leads with your conclusion gets it echoed back with small corrections,
-     and nobody attacks the main decision. The backup reads your thread, so keep your own plan out of
-     it until the backup has answered; tell the user you are waiting for an independent take.
+   - the first question. When the approach is still open, ask for the backup's own approach and leave
+     yours out of the opening. An opening that leads with your conclusion gets it echoed back with small
+     corrections, and nobody attacks the main decision. Write your own approach in your thread before
+     you start the backup, as described under "Independent answers first".
 
 ```text
 Protocol:
@@ -110,7 +110,10 @@ Protocol:
 - If a send is rejected or fails, end your turn with that message as your final answer.
 - Shared checkout <path>, base commit <sha>: read files, run tests and read-only commands. Do not edit
   files, commit or change git state. Send a proposed change as a diff in your message.
-- Before each reply, read my thread since your last read (t3_thread_read on <active id>, view
+- A decision question, relayed from the user or asked by me (design, approach, a choice between
+  options): answer it from the user's words, the code and `git diff <sha>` before you read my thread.
+  My reasoning shows in my thread and would anchor you.
+- Before any other reply, read my thread since your last read (t3_thread_read on <active id>, view
   "activity") and `git diff <sha>`. Judge what I did, not what I say I did.
 - Answer a question from me before anything else, with a send: I wait for it inside my turn. Then,
   while my thread has a running turn, follow it with `<script> watch <active id> --checkout <path>` as
@@ -127,18 +130,40 @@ Protocol:
 ## Every user message goes to both (active)
 
 At the start of every turn while the chat is open, before any other work, send the backup the user's new
-message word for word under the header line, with one line on what you intend to do about it. This holds
-for every kind of message: a design question, feedback after playing, a bug report, a request to run
-something. The backup cannot weigh in on what it never sees. In an earlier chat the active agent answered
-three design questions alone because nothing put them in front of the backup.
+message word for word under the header line. This holds for every kind of message: a design question,
+feedback after playing, a bug report, a request to run something. The backup cannot weigh in on what it
+never sees. In an earlier chat the active agent answered three design questions alone because nothing
+put them in front of the backup. A decision question waits only until you have written your own
+answer, as described under "Independent answers first".
+
+Add one line on what you intend to do when the message asks you to act: run, fix, change or commit
+something. Add nothing of your own when it asks for a decision: a design question, an approach, a choice
+between options. Your line would be the conclusion the backup echoes back.
+
+## Independent answers first (active)
+
+Two answers formed apart catch more than one answer and its review. Each agent anchors on the first
+answer it reads, so on a decision question neither reads the other's before forming its own:
+
+1. Form your own answer first: check in the code and the docs what you need, then write the answer in
+   your thread in a few lines. The protocol has the backup answer a decision question before it reads
+   your thread, so your answer does not reach it. Do this before the send: a backup message can arrive
+   with the result of any tool call after it, and an answer you write after that is no longer your own.
+2. Send the question to the backup without your view: a relayed user message as it is, a question of
+   your own as the question alone.
+3. Wait for the backup's answer, then compare. Where the answers differ, argue with the backup until
+   one of you concedes to an argument or the difference is a decision for the user.
+
+Tell the user what each of you answered first and which argument moved whom. When you change your mind,
+say so plainly; when neither did, the two independent answers are the result.
 
 ## Checkpoints (active)
 
 A checkpoint gives the backup a turn at a moment where a second look changes the outcome:
 
-- before you answer a question about design, approach or a choice between options: take the backup's
-  own view of the relayed message first, and bring the user a proposal you both argued over, with the
-  disagreements that remain;
+- before you answer a question about design, approach or a choice between options: run "Independent
+  answers first", and bring the user a proposal you both argued over, with the disagreements that
+  remain;
 - the plan is ready, before the first edit. The user's go-ahead on a direction is not a plan review:
   send the plan anyway;
 - before a decision that is costly to reverse: a schema, a public API, a new dependency, a deletion;
@@ -180,7 +205,13 @@ needed. Then stop and wait for the user again. The backup agreeing is not the us
 
 ## Following the session (backup)
 
-On every message from the active agent, before you answer:
+A decision question comes first and apart from the active agent's thread: a relayed user message or a
+question of the active agent's about design, an approach or a choice between options. Answer it from the
+user's words, the code and the diff before you read anything in the active thread. The active agent's
+reasoning shows in the thread's activity view, and reading it first turns your answer into a review of
+its answer. Read the thread afterwards, for your next reply.
+
+On every other message from the active agent, before you answer:
 
 1. Read the active thread with `t3_thread_read`, view `activity`, from the last position you saw.
    Remember `nextPosition` for the next round.
@@ -259,6 +290,7 @@ a note of one to three lines as its final answer. The active agent does not answ
 The active agent's final report to the user covers:
 
 - what was decided and why;
+- for each decision question, your first answer and the backup's, and which argument moved whom;
 - what changed because of the backup, and what you rejected with the reason;
 - what you checked yourself and what stands on the peer's word;
 - the disagreements that are still open, as decisions for the user.
