@@ -6,8 +6,10 @@ usage() {
 Usage:
   peer-chat wait <backup-thread> [--timeout SECONDS]
       Active agent: block until the backup answers. Returns on a new message in
-      your own thread, a new "[peer chat" message in the backup's thread, the end
-      of the backup's turn, or the timeout (default 240).
+      your own thread, the end of the backup's turn, or the timeout (default
+      240). At the end of a turn it prints the turn's last "[peer chat" message,
+      unless the backup is your delegated child: then the answer reaches your
+      thread as the result of its task.
   peer-chat watch <active-thread> [--checkout PATH] [--timeout SECONDS]
       Backup: block while the active agent works. Returns on a new commit in the
       checkout (default: the current directory), a new message in your own
@@ -51,8 +53,9 @@ new_keys() {
 
 message_text() {
   thread_json "$1" --messages "$2" |
-    jq -r --arg role "$3" --arg prefix "$4" \
-      '[.messages[]? | select(.role == $role and (.text | startswith($prefix)))] | last | .text // empty'
+    jq -r --arg run "$3" \
+      '[.messages[]? | select(.role == "assistant" and .runId == $run and (.text | startswith("[peer chat")))]
+        | last | .text // empty'
 }
 
 require_thread() {
@@ -84,15 +87,15 @@ report() {
 }
 
 cmd_wait() {
-  local peer=$1 self_base peer_base self_items peer_status peer_run peer_items peer_turn
+  local peer=$1 self_base self_items peer_status peer_run peer_turn peer_parent
   local status run items turn fresh text started=$SECONDS tick=0
   shift
   parse_options 240 "$@"
   require_thread "$peer"
   self_base=$(message_keys "$self" 30)
-  peer_base=$(message_keys "$peer" 30)
   self_items=$(thread_json "$self" | jq -r '.thread.itemCount // 0')
-  IFS=$'\t' read -r peer_status peer_run peer_items peer_turn <<<"$(thread_state "$peer")"
+  peer_parent=$(thread_json "$peer" | jq -r '.thread.parentThreadId // empty')
+  IFS=$'\t' read -r peer_status peer_run items peer_turn <<<"$(thread_state "$peer")"
   [[ -n $peer_status ]] || die "cannot read thread $peer"
 
   while ((SECONDS - started < timeout)); do
@@ -110,16 +113,12 @@ cmd_wait() {
 
     IFS=$'\t' read -r status run items turn <<<"$(thread_state "$peer")"
     [[ -n $status ]] || continue
-    if [[ $items != "$peer_items" ]]; then
-      peer_items=$items
-      fresh=$(new_keys "$(message_keys "$peer" 10)" "$peer_base" | awk -F '\t' '$1 == "assistant" && $4 ~ /^\[peer chat/')
-      if [[ -n $fresh ]]; then
-        text=$(message_text "$peer" 10 assistant "[peer chat")
-        report reply-in-backup-thread "$text"
-      fi
-    fi
     if [[ $turn == free ]] && { [[ $peer_turn == busy ]] || [[ $run != "$peer_run" ]]; }; then
-      report backup-turn-ended "The backup's turn ended ($status). Read its thread for what it wrote."
+      [[ $peer_parent == "$self" ]] &&
+        report backup-turn-ended "The backup's turn ended ($status). It is your delegated child: its final answer reaches your thread as the result of its task right after this command."
+      text=$(message_text "$peer" 10 "$run")
+      [[ -n $text ]] && report reply-in-backup-thread "$text"
+      report backup-turn-ended "The backup's turn ended ($status) without a \"[peer chat\" message. Read its thread for what it wrote."
     fi
     if [[ $turn == free && $run == "$peer_run" ]] && ((SECONDS - started >= 30)); then
       report backup-idle "The backup has not started a turn in 30 seconds. Check that your message reached it."

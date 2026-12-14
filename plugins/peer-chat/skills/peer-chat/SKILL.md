@@ -181,10 +181,11 @@ returns with one of these events:
 
 - `message`: something reached your thread: the backup's send, the result of its task, or a message
   from the user. It is delivered to you right after the command.
-- `reply-in-backup-thread`: the backup wrote a `[peer chat` message in its own thread, usually the
-  final answer of its turn. The command prints it. From a delegated child the same text then reaches
-  your thread as the result of the task.
-- `backup-turn-ended`: read the backup's thread from the last position you saw.
+- `reply-in-backup-thread`: the turn of a backup thread the user named ended, and the command prints
+  its last `[peer chat` message from that turn, usually a message its send could not deliver.
+- `backup-turn-ended`: the backup's turn ended. From a delegated child, the final answer reaches your
+  thread as the result of its task right after the command. Otherwise the turn left no `[peer chat`
+  message: read the backup's thread from the last position you saw.
 - `backup-idle`: the backup has not started a turn in 30 seconds. Check that your message reached it.
 - `timeout`: no answer in 4 minutes. Read the backup's thread, then wait again or go on and tell the user.
 
