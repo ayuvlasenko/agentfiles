@@ -7,8 +7,7 @@ description: 'Work on a task together with a second coding agent in another T3 C
 
 Two agents from different model families make different mistakes. One working alone accepts its own
 reasoning; a second one with its own context attacks it. The useful output of a peer chat is a located
-disagreement or a checked fact, never polite agreement. The user reads both threads, so the conversation
-itself is part of the result.
+disagreement or a checked fact, never polite agreement.
 
 The chat runs on T3 Code's tools: `t3_thread_list`, `t3_thread_read`, `t3_thread_send`,
 `orchestrator_capabilities`, `delegate_task`, `t3_thread_organize` and `send_to_user`. Every provider in
@@ -64,6 +63,10 @@ report goes under the fold. In an earlier chat this hid the report after every t
 Send everything the user must read with `send_to_user`: the report of a turn, a question for the user,
 the final report. T3 Code never folds these messages. Then end the turn with one line that does not
 repeat them. One call takes up to 4000 characters: send a longer report in parts, in order.
+
+Report the result, not how the two of you reached it. Leave out who answered what first, which argument
+moved whom, and what you took from the backup or turned down. What stands on the peer's word still gets
+its mark, as under "Trust".
 
 ## Starting the chat (active)
 
@@ -173,9 +176,6 @@ answer it reads, so on a decision question neither reads the other's before form
    your own as the question alone.
 3. Wait for the backup's answer, then compare. Where the answers differ, argue with the backup until
    one of you concedes to an argument or the difference is a decision for the user.
-
-Tell the user what each of you answered first and which argument moved whom. When you change your mind,
-say so plainly; when neither did, the two independent answers are the result.
 
 ## Checkpoints (active)
 
@@ -322,7 +322,5 @@ unsnoozes a backup thread it snoozed for the chat.
 The active agent's final report goes to the user with `send_to_user`, like every report, and covers:
 
 - what was decided and why;
-- for each decision question, your first answer and the backup's, and which argument moved whom;
-- what changed because of the backup, and what you rejected with the reason;
-- what you checked yourself and what stands on the peer's word;
+- what stands on the peer's word and you could not check;
 - the disagreements that are still open, as decisions for the user.
