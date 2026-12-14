@@ -89,11 +89,11 @@ its mark, as under "Trust".
      the chat stays as it is, at the start and at the close.
    - **Otherwise start a delegated child** with `delegate_task`:
      - `title`: `backup: <the task in a few words>`.
-     - `target`: the model the user named. Otherwise the other provider: from a Claude thread
-       `{providerInstanceId: "codex", model: "gpt-6.2-astra", options: {reasoningEffort: "high"}}`,
-       from a Codex thread `{providerInstanceId: "claudeAgent", model: "claude-fable-5-2", options:
-       {effort: "high"}}`. If that model is missing from `orchestrator_capabilities`, take the
-       provider's current flagship and tell the user which.
+     - `target`: the provider and model the user named. Otherwise the other provider without a
+       model: from a Claude thread `{providerInstanceId: "codex", options: {reasoningEffort:
+       "high"}}`, from a Codex thread `{providerInstanceId: "claudeAgent", options: {effort:
+       "high"}}`. T3 Code then takes that provider's default model: the user's favorite, else the
+       first in the user's model order. Tell the user which model the result names.
      - `isolation`: leave it out. The default, `shared`, runs the child in your checkout, so it sees
        your uncommitted changes.
      - `task`: the opening below. It starts the backup's first task.
