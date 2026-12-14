@@ -11,8 +11,8 @@ disagreement or a checked fact, never polite agreement. The user reads both thre
 itself is part of the result.
 
 The chat runs on T3 Code's tools: `t3_thread_list`, `t3_thread_read`, `t3_thread_send`,
-`orchestrator_capabilities` and `delegate_task`. Every provider in T3 gets them; load them first if your
-harness defers tools.
+`orchestrator_capabilities`, `delegate_task` and `t3_thread_organize`. Every provider in T3 gets them;
+load them first if your harness defers tools.
 
 Waiting runs outside the model. `scripts/peer-chat` in this skill's directory blocks in one shell command,
 checks the threads through the `t3` CLI every few seconds, and returns as soon as something happens:
@@ -64,6 +64,14 @@ user asks about in between.
      paths. Such a thread is not your child, so its final answers do not reach you on their own: in the
      protocol below, tell it to send its end-of-turn review with `t3_thread_send` too, and to fall back
      to `<script> send <active id> <file>` when a send fails.
+
+     Such a thread also stays in the sidebar and notifies the user at the end of each of its turns.
+     Leave its state alone, and say so in one line when the chat starts, with an offer to quiet it for a
+     set time: "It stays in the sidebar and notifies you after each of its turns; say yes and I mute its
+     completion notifications for an hour." Only after a yes, snooze it with `t3_thread_organize`
+     (`action: "snooze"`, `snoozedUntil` at the end of that time). A snoozed thread sends no completion
+     notifications but still notifies about approvals, input and failures. A snooze the user set before
+     the chat stays as it is, at the start and at the close.
    - **Otherwise start a delegated child** with `delegate_task`:
      - `title`: `backup: <the task in a few words>`.
      - `target`: the model the user named. Otherwise the other provider: from a Claude thread
@@ -201,8 +209,18 @@ send is there, and from a thread the user named, nowhere else. A message that di
 `auto` reached you inside your running turn.
 
 A backup message starts a turn in your thread even when you ended the previous one waiting for the user.
-Such a turn handles the message: check the claim, update the plan or the report, answer the backup if
-needed. Then stop and wait for the user again. The backup agreeing is not the user's go-ahead.
+The result of every backup task does it too, so such a turn follows almost every turn of yours. Decide
+what the turn is before anything else, the start-of-turn relay and read included:
+
+- Only the backup's result came, and it agrees with or repeats what your last report already says: end
+  the turn at once with one line saying so. No new report, no answer to the backup, no checkpoint. Keep
+  the line rather than ending in silence: Claude Code asks for visible text at the end of a turn.
+- The result holds an objection, a fact, a proposal or a result your last report lacks, or it unblocks a
+  step you were waiting on: check it, and tell the user only what it changes.
+- A user message came with it: handle the turn as usual.
+
+Judge by what the result says, not by its length. Then stop and wait for the user again. The backup
+agreeing is not the user's go-ahead.
 
 ## Following the session (backup)
 
@@ -286,7 +304,8 @@ is agreed and what is still disputed, and ask the user whether to go on.
 
 The active agent closes the chat with one message, `[peer chat from ..., thread ...] closing:` and a
 line about the outcome. The backup sends nothing back, deletes any timer it set, and ends its turn with
-a note of one to three lines as its final answer. The active agent does not answer that note.
+a note of one to three lines as its final answer. The active agent does not answer that note, and
+unsnoozes a backup thread it snoozed for the chat.
 
 The active agent's final report to the user covers:
 
