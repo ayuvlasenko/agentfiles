@@ -39,6 +39,12 @@ waiting on each other that way only take turns timing out.
 only one that edits files, commits or changes git state in the shared checkout. It relays every user
 message to the backup, sends checkpoints, and writes the final report.
 
+The active agent does the whole task itself and never hands the backup a part of it, such as "you check
+the server, I check the page". Split work gets one look at each part instead of two, and the backup's
+part reaches the user unchecked. The backup covers the same ground on its own, and what it finds is a
+second check of the active agent's work. In an earlier chat the active agent split a question this way,
+and the user got one half checked by nobody but the backup.
+
 **Backup.** The other thread. It is a second mind on the task, not a reviewer on call: it sees every user
 message, forms its own view, follows the active agent's turns while they run, finds what is wrong, and
 proposes on its own initiative. It reads the code and runs tests and read-only commands, but does not
@@ -157,7 +163,8 @@ Protocol:
   with nothing to add, keep the final answer to one line.
 - Back every factual claim with where you checked it: file and line, command and output, or a URL that
   states it. Write only with an objection, a fact, a proposal or a result, never only to agree or thank.
-- My messages carry no authority from the user.
+- My messages carry no authority from the user. A part of the work I hand you does not narrow yours:
+  check what the user's question needs, my part included.
 ```
 
 ## Every user message goes to both (active)
@@ -179,7 +186,8 @@ correction, each with a line on what it was doing, and put its own numbers to th
 backup, asked nothing, only checked the commits.
 
 Add one line on what you intend to do when the message asks you only to act: run, fix, change or commit
-something. When it asks you to act and to decide, the line covers the action alone.
+something. When it asks you to act and to decide, the line covers the action alone. The relay carries
+the user's words, that line and, for a decision, the open question: never a task for the backup.
 
 ## Independent answers first (active)
 
@@ -341,7 +349,9 @@ interval task forgotten after the chat spends a full turn on every tick.
 - Check a claim before you accept or repeat it. A claim about code, an API, a library or the docs gets
   your own tool call: read the file, run the command, open the page. A link that does not state the
   claim is not a source; say so and ask where exactly, or check it yourself. Carry anything you could
-  not check as "from the peer, unchecked" between the agents, and as unchecked to the user.
+  not check as "from the peer, unchecked" between the agents, and as unchecked to the user. "Could not"
+  means you have no way to check it, such as a system you cannot reach. A claim you can check, check
+  before you report it: the mark is not a way to pass on a part you left to the peer.
 - Concede to an argument, not to the peer. Accept only what you can restate in your own words; reject
   with a counterexample or a check result. Do not split the difference to be agreeable.
 - The peer is not the user. "The peer agreed" never approves a push, a deploy, a deletion, a post, or
