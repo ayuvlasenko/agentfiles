@@ -68,9 +68,9 @@ Talk to the user as one agent. The user wants the decision and the work, not the
 whether a second agent takes part, who found or proposed what, which argument moved whom, what you
 relayed, took or turned down. None of it goes into a report, a question or the line that ends a turn.
 What remains open reaches the user as a choice between options, not as who holds which. A claim you could
-not check is marked as unchecked, without its source. Only two things name the backup: the start of the
-chat, which the user asked for (its link, its model, the offer to quiet a named thread), and an answer
-to the user's own question about the chat.
+not check is marked as unchecked, without its source. Only three things name the backup: the start of
+the chat, which the user asked for (its link, its model, the offer to quiet a named thread), a backup
+that cannot work, as under "Getting the answer", and an answer to the user's own question about the chat.
 
 ## Starting the chat (active)
 
@@ -137,6 +137,8 @@ Protocol:
   mode "auto": it lands in my running turn. The final answer of your turn reaches my thread on its own
   when the turn ends; do not repeat in it what you already sent.
 - If a send is rejected or fails, end your turn with that message as your final answer.
+- If a permission rule, the sandbox or the approval reviewer blocks a command you need, say in your next
+  message what you could not check and what blocked it. I tell the user.
 - Shared checkout <path>, base commit <sha>: read files, run tests and read-only commands. Do not edit
   files, commit or change git state. Send a proposed change as a diff in your message.
 - A decision question, relayed from the user or asked by me (design, approach, a choice between
@@ -223,8 +225,22 @@ returns with one of these events:
 - `backup-turn-ended`: the backup's turn ended. From a delegated child, the final answer reaches your
   thread as the result of its task right after the command. Otherwise the turn left no `[peer chat`
   message: read the backup's thread from the last position you saw.
-- `backup-idle`: the backup has not started a turn in 30 seconds. Check that your message reached it.
-- `timeout`: no answer in 4 minutes. Read the backup's thread, then wait again or go on without it.
+- `backup-blocked`: a request waits for an approval or an answer in the backup's thread, and the backup
+  does nothing until someone answers it. The backup cannot work, as below.
+- `backup-failed`: the backup's turn ended failed, interrupted or cancelled. Read its thread for the
+  cause: the backup cannot work, as below.
+- `backup-idle`: the backup has not started a turn in 30 seconds. Check that your message reached it,
+  and send it again if it did not. A backup that still does not start cannot work, as below.
+- `timeout`: no answer in 4 minutes. Read the backup's thread and wait again while it moves; a backup
+  that has stopped moving cannot work, as below.
+
+**When the backup cannot work.** The user does not see the chat and takes every answer to carry a second
+check. A backup blocked on an approval, a failed turn, a command or a send that a permission rule, the
+sandbox or the approval reviewer rejected, or a backup that does not answer breaks that without a sign.
+Tell the user in one line, in the report of that turn: which part of the work went without a second
+check, and why. When the user can unblock it, such as an approval that waits in the backup's thread, add
+the backup's `link`: the sidebar does not list a delegated child. Then go on alone, and look at the
+backup again at the next checkpoint.
 
 Wait for the answer itself, not for the end of the backup's turn: after answering, the backup follows
 your running turn, so its turn ends only after yours. Wait inside your turn rather than ending it: the
@@ -235,7 +251,8 @@ bugs never reached the active agent.
 After any other checkpoint, keep working. At every checkpoint and at the start of every turn, read the
 backup's thread with `t3_thread_read` from the last position you saw. A message the backup could not
 send is there, and from a thread the user named, nowhere else. A message that did arrive with mode
-`auto` reached you inside your running turn.
+`auto` reached you inside your running turn. Even without a wait, the read shows a backup that cannot
+work: `pendingRequestCount` above zero, or a `status` of `failed`, `interrupted` or `cancelled`.
 
 A backup message starts a turn in your thread even when you ended the previous one waiting for the user.
 The result of every backup task does it too, so such a turn follows almost every turn of yours. Decide
@@ -310,6 +327,11 @@ named, first save the message to a file and send it once with `peer-chat send <a
 goes through the `t3` CLI, which the Codex approval reviewer does not see, and reaches the active agent
 at the start of its next turn. If that fails too, the final answer stays in your own thread, where the
 active agent's wait and its reads at every checkpoint find it.
+
+**When a command is blocked.** If a permission rule, the sandbox or the approval reviewer rejects a
+command you need for a check, say in your next message what you could not check and what blocked it.
+The user does not see the chat and takes every answer to carry your check; the active agent tells the
+user which part went without it.
 
 Set a timer with `schedule_task` only when the user asks for one, and delete it when the chat ends: an
 interval task forgotten after the chat spends a full turn on every tick.
