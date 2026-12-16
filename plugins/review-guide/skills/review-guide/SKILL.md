@@ -208,10 +208,7 @@ Someone who reads only this paragraph knows what the request is about.
 ## What this is
 The functionality itself, for a reader new to it: what it does for the product or the system, who or
 what uses it, where it sits among the services and modules, and the few terms the rest of the text
-relies on. When several parties take part, a diagram of them. Then the components the change adds or
-reshapes, as a table: what each one is responsible for, who creates it and how, how many instances
-exist, which state it owns. The name of each component is a link to where it is defined. Then how
-they depend on each other (see "Structure, not verdicts").
+relies on. When several parties take part, a diagram of them.
 
 ## How it worked before
 The mechanism at the merge base, step by step, with a diagram of the path when there is one. For
@@ -264,6 +261,11 @@ Then two lists: what no test pins, and what was removed or weakened ("none" when
 The first list is the home of every behavior of the change that no test pins, because what is left
 unprotected is the main finding of this section and reads best in one place. Under a file, "would not
 catch" names only a case that file misses and another test catches, or points to that list.
+
+## Components and dependencies
+The components the change adds or reshapes, as a table: what each one is responsible for, who creates
+it and how, how many instances exist, which state it owns. The name of each component is a link to
+where it is defined. Then how they depend on each other (see "Structure, not verdicts").
 
 ## Code and conventions
 How the change is written, against how the repository already writes the same things. List only the
@@ -384,8 +386,8 @@ a tool to validate it.
 
 **Structure, not verdicts.** The reviewer may judge the design by principles of their own: the direction
 of dependencies, one responsibility per class, testability. Give them the structure such judgements rest
-on and leave the judgement with them; name no principle and call nothing a violation. In "What this is",
-show:
+on and leave the judgement with them; name no principle and call nothing a violation. In "Components
+and dependencies", show:
 
 - who depends on whom and in which direction: imports, injection, calls, events; and whether the
   dependency is on a concrete class or on a narrow contract;
@@ -467,8 +469,8 @@ Where links go in the file:
   resolve, because the explanation file lives outside the repository, and some viewers turn a bare path
   in backticks into a link on their own and guess its location wrong.
 - **The components table**: the name of each component links to its definition, the class or the
-  function with its lines, so that the reviewer can go from the map of the change straight to each
-  piece of it.
+  function with its lines, so that the reviewer can go from the table straight to the code of each
+  piece.
 - **Inside a part**: a link to its centre, the function or class where its main logic is, the first
   place you would send a colleague to see this idea in the code. A detail mentioned in passing does
   not get one.
