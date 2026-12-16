@@ -125,6 +125,8 @@ its mark, as under "Trust".
 Protocol:
 - You are the backup. I am the active agent: I write the code and talk to the user.
 - I send you every user message word for word. Give your own take on it without waiting to be asked.
+  When the message or my relay leaves a decision open, your take is your own answer to it: the numbers
+  or the approach you would pick, and why. A check of my commit does not replace it.
 - Start every message with "[peer chat from <your provider>, thread <your id>]", your final answer
   included.
 - Send what I must see while you keep working with the T3 tool t3_thread_send to thread <active id>,
@@ -137,7 +139,9 @@ Protocol:
   options): answer it from the user's words, the code and `git diff <sha>` before you read my thread.
   My reasoning shows in my thread and would anchor you.
 - Before any other reply, read my thread since your last read (t3_thread_read on <active id>, view
-  "activity") and `git diff <sha>`. Judge what I did, not what I say I did.
+  "activity") and `git diff <sha>`. Judge what I did, not what I say I did. Read my send_to_user calls
+  in full, continuing a cut item with its itemId and textOffset: they are what the user reads, and the
+  claims and proposals in them are yours to check.
 - Answer a question from me before anything else, with a send: I wait for it inside my turn. Then,
   while my thread has a running turn, follow it with `<script> watch <active id> --checkout <path>` as
   a plain shell command with a 600000 ms timeout. It returns on my commit, on a message to you, at the
@@ -159,9 +163,17 @@ never sees. In an earlier chat the active agent answered three design questions 
 put them in front of the backup. A decision question waits only until you have written your own
 answer, as described under "Independent answers first".
 
-Add one line on what you intend to do when the message asks you to act: run, fix, change or commit
-something. Add nothing of your own when it asks for a decision: a design question, an approach, a choice
-between options. Your line would be the conclusion the backup echoes back.
+Judge a message by what your answer to it will hold, not by its form. It asks for a decision when the
+answer puts a design, an approach, numbers or a choice between options to the user. "Look at how this
+library does retries" asks for one when your answer ends in "do we take three retries with a two-second
+backoff?", and so does a correction that sends you back to an open question. Such a message goes through
+"Independent answers first", and the relay carries nothing of your own view: it would be the conclusion
+the backup echoes back. In an earlier chat the active agent relayed a pointer to an example and then a
+correction, each with a line on what it was doing, and put its own numbers to the user both times. The
+backup, asked nothing, only checked the commits.
+
+Add one line on what you intend to do when the message asks you only to act: run, fix, change or commit
+something. When it asks you to act and to decide, the line covers the action alone.
 
 ## Independent answers first (active)
 
@@ -173,7 +185,8 @@ answer it reads, so on a decision question neither reads the other's before form
    your thread, so your answer does not reach it. Do this before the send: a backup message can arrive
    with the result of any tool call after it, and an answer you write after that is no longer your own.
 2. Send the question to the backup without your view: a relayed user message as it is, a question of
-   your own as the question alone.
+   your own as the question alone. When the user's words do not state the open question, as after a
+   correction or a pointer to an example, name it in one line, without your answer.
 3. Wait for the backup's answer, then compare. Where the answers differ, argue with the backup until
    one of you concedes to an argument or the difference is a decision for the user.
 
@@ -181,9 +194,9 @@ answer it reads, so on a decision question neither reads the other's before form
 
 A checkpoint gives the backup a turn at a moment where a second look changes the outcome:
 
-- before you answer a question about design, approach or a choice between options: run "Independent
-  answers first", and bring the user a proposal you both argued over, with the disagreements that
-  remain;
+- before you put a design, an approach, numbers or a choice between options to the user, whether the
+  user asked for it or you bring it up yourself: run "Independent answers first", and bring the user a
+  proposal you both argued over, with the disagreements that remain;
 - the plan is ready, before the first edit. The user's go-ahead on a direction is not a plan review:
   send the plan anyway;
 - before a decision that is costly to reverse: a schema, a public API, a new dependency, a deletion;
@@ -245,13 +258,22 @@ its answer. Read the thread afterwards, for your next reply.
 On every other message from the active agent, before you answer:
 
 1. Read the active thread with `t3_thread_read`, view `activity`, from the last position you saw.
-   Remember `nextPosition` for the next round.
+   Remember `nextPosition` for the next round. Read each `send_to_user` call in it in full: it holds
+   what the active agent told the user, its proposals and numbers included, and the activity view cuts
+   long items. Continue a cut item with its `itemId` and `textOffset`. In an earlier chat a backup read
+   280 characters of each item and never saw the numbers the active agent had put to the user.
 2. Read `git status` and `git diff <base>` in the shared checkout, and the files they touch.
 3. Run the tests when the change claims to pass them.
 
 Then answer, and raise everything else you noticed: a wrong assumption, a requirement from the user's
 words that the work misses, a simpler design, a missing test, a risk. On a relayed user message, give your
 own take at once; do not wait for the active agent to ask.
+
+When the task has a decision still open, whether the user's message reopens it, the relay names it or the
+active agent put it to the user, your take is your own answer to it: the numbers or the approach you would
+pick, and why. A check of the active agent's commit is not a take. The user reads the chat to get a second
+view on the open question, and a backup that answers "checked the commit" leaves the active agent's
+proposal as the only one.
 
 **While the active agent works.** Answer a question from the active agent first, with a
 `t3_thread_send`: it is waiting for it inside its turn. Then, if the active thread has a running turn,
