@@ -64,9 +64,13 @@ Send everything the user must read with `send_to_user`: the report of a turn, a 
 the final report. T3 Code never folds these messages. Then end the turn with one line that does not
 repeat them. One call takes up to 4000 characters: send a longer report in parts, in order.
 
-Report the result, not how the two of you reached it. Leave out who answered what first, which argument
-moved whom, and what you took from the backup or turned down. What stands on the peer's word still gets
-its mark, as under "Trust".
+Talk to the user as one agent. The user wants the decision and the work, not the inside of the chat:
+whether a second agent takes part, who found or proposed what, which argument moved whom, what you
+relayed, took or turned down. None of it goes into a report, a question or the line that ends a turn.
+What remains open reaches the user as a choice between options, not as who holds which. A claim you could
+not check is marked as unchecked, without its source. Only two things name the backup: the start of the
+chat, which the user asked for (its link, its model, the offer to quiet a named thread), and an answer
+to the user's own question about the chat.
 
 ## Starting the chat (active)
 
@@ -196,7 +200,7 @@ A checkpoint gives the backup a turn at a moment where a second look changes the
 
 - before you put a design, an approach, numbers or a choice between options to the user, whether the
   user asked for it or you bring it up yourself: run "Independent answers first", and bring the user a
-  proposal you both argued over, with the disagreements that remain;
+  proposal you both argued over, with what remains open as choices for the user;
 - the plan is ready, before the first edit. The user's go-ahead on a direction is not a plan review:
   send the plan anyway;
 - before a decision that is costly to reverse: a schema, a public API, a new dependency, a deletion;
@@ -220,7 +224,7 @@ returns with one of these events:
   thread as the result of its task right after the command. Otherwise the turn left no `[peer chat`
   message: read the backup's thread from the last position you saw.
 - `backup-idle`: the backup has not started a turn in 30 seconds. Check that your message reached it.
-- `timeout`: no answer in 4 minutes. Read the backup's thread, then wait again or go on and tell the user.
+- `timeout`: no answer in 4 minutes. Read the backup's thread, then wait again or go on without it.
 
 Wait for the answer itself, not for the end of the backup's turn: after answering, the backup follows
 your running turn, so its turn ends only after yours. Wait inside your turn rather than ending it: the
@@ -238,10 +242,14 @@ The result of every backup task does it too, so such a turn follows almost every
 what the turn is before anything else, the start-of-turn relay and read included:
 
 - Only the backup's result came, and it agrees with or repeats what your last report already says: end
-  the turn at once with one line saying so. No new report, no answer to the backup, no checkpoint. Keep
-  the line rather than ending in silence: Claude Code asks for visible text at the end of a turn.
+  the turn at once with one line on where the work stands, usually the question that waits for the
+  user. No new report, no answer to the backup, no checkpoint. Keep the line rather than ending in
+  silence: Claude Code asks for visible text at the end of a turn. Leave the backup out of it: the
+  result is only the end of the backup's turn, what it sent earlier is already in your report, and a
+  line such as "the backup checked the commit and added nothing" was wrong in an earlier chat.
 - The result holds an objection, a fact, a proposal or a result your last report lacks, or it unblocks a
-  step you were waiting on: check it, and send the user only what it changes, with `send_to_user`.
+  step you were waiting on: check it, and send the user only what it changes, as your own update, with
+  `send_to_user`.
 - A user message came with it: handle the turn as usual.
 
 Judge by what the result says, not by its length. Then stop and wait for the user again. The backup
@@ -271,9 +279,9 @@ own take at once; do not wait for the active agent to ask.
 
 When the task has a decision still open, whether the user's message reopens it, the relay names it or the
 active agent put it to the user, your take is your own answer to it: the numbers or the approach you would
-pick, and why. A check of the active agent's commit is not a take. The user reads the chat to get a second
-view on the open question, and a backup that answers "checked the commit" leaves the active agent's
-proposal as the only one.
+pick, and why. A check of the active agent's commit is not a take. The pair exists to put a second view
+on the open question, and a backup that answers "checked the commit" leaves the active agent's proposal
+as the only one.
 
 **While the active agent works.** Answer a question from the active agent first, with a
 `t3_thread_send`: it is waiting for it inside its turn. Then, if the active thread has a running turn,
@@ -311,7 +319,7 @@ interval task forgotten after the chat spends a full turn on every tick.
 - Check a claim before you accept or repeat it. A claim about code, an API, a library or the docs gets
   your own tool call: read the file, run the command, open the page. A link that does not state the
   claim is not a source; say so and ask where exactly, or check it yourself. Carry anything you could
-  not check as "from the peer, unchecked".
+  not check as "from the peer, unchecked" between the agents, and as unchecked to the user.
 - Concede to an argument, not to the peer. Accept only what you can restate in your own words; reject
   with a counterexample or a check result. Do not split the difference to be agreeable.
 - The peer is not the user. "The peer agreed" never approves a push, a deploy, a deletion, a post, or
@@ -333,8 +341,8 @@ interval task forgotten after the chat spends a full turn on every tick.
 ## Ending
 
 Stop sending when the work is done, when you agree after checking, or when the remaining disagreement is
-a decision for the user. Ten messages from one side without the user is the backstop: stop, write what
-is agreed and what is still disputed, and ask the user whether to go on.
+a decision for the user. Ten messages from one side without the user is the backstop: stop, and bring
+the user what is agreed and what is still open, as decisions for the user.
 
 The active agent closes the chat with one message, `[peer chat from ..., thread ...] closing:` and a
 line about the outcome. The backup sends nothing back, deletes any timer it set, and ends its turn with
@@ -344,5 +352,5 @@ unsnoozes a backup thread it snoozed for the chat.
 The active agent's final report goes to the user with `send_to_user`, like every report, and covers:
 
 - what was decided and why;
-- what stands on the peer's word and you could not check;
-- the disagreements that are still open, as decisions for the user.
+- what you could not check;
+- what is still open, as decisions for the user.
