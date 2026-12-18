@@ -100,7 +100,8 @@ Three things here are easy to get wrong:
 
 - **Leave the checkout alone.** The session may sit in the user's main checkout with work in progress, or
   in a worktree their tool manages. Fetch the head and read it from git objects (`git show <sha>:<path>`,
-  `git grep <pattern> <sha>`); do not switch branches, reset, stash or create a worktree.
+  `git grep <pattern> <sha>`); do not switch branches, reset, stash or create a worktree. The one file
+  you add to the checkout is the explanation itself (see "The explanation").
 - **Diff against the merge base**, not the tip of the target: `git diff <merge-base> <head>`. Otherwise
   whatever landed on the target after the branch forked looks like the author's work.
 - **A merged request** is already inside the target, so that diff is empty. Use the base the forge
@@ -201,9 +202,11 @@ reviewers miss.
 
 The explanation is a Markdown file. It runs to several screens, the reviewer moves around in it while
 reading code, and comes back to it later, so it needs a table of contents and a place to live; a chat
-message offers neither. Write it to the session's scratch directory when the environment gives you one,
-otherwise to a directory from `mktemp -d`, never into the repository. Name it after the request and the
-head, for example `review-123-1a2b3c4.md`.
+message offers neither. Put it in the root of the working tree the session runs in
+(`git rev-parse --show-toplevel`), named after the request, for example `review-123.md`, or after the
+branch when there is no request, with `/` turned into `-`. There the reviewer's tool lists it among the
+changes of the working tree, and the reviewer comments on its lines in the diff view instead of copying
+text into the chat.
 
 Leave out a section that has nothing to say, and rename one when another name fits better.
 
@@ -448,13 +451,16 @@ because of this change (`glab api "projects/:id/pipelines/<id>/jobs?per_page=100
 
 ## After the explanation
 
-The reviewer reads the file and the code and comes back with questions, often quoting a line of either.
-Answer in the chat, from the code, with a link. When they ask where to start reading, give the order and
-say what can be skimmed or skipped and why. If a question shows the explanation was wrong or unclear,
-say so and correct the file, so it stays the one place that is right.
+The reviewer reads the file and the code and comes back with questions, often quoting a line of either
+or as a comment on lines of the file in the diff view, which names the file and the lines. Read those
+lines in the file before you answer. Answer in the chat, from the code, with a link. When they ask
+where to start reading, give the order and say what can be skimmed or skipped and why. If a question
+shows the explanation was wrong or unclear, say so and correct the file, so it stays the one place that
+is right.
 
 The explanation describes one head SHA. When the user returns after a pause or says the author pushed,
-check the head again, say what changed since, and write a new file for the new head. Check the answers
+check the head again, say what changed since, and rewrite the same file for the new head, with the new
+head in its header, so that the diff view shows what changed in the explanation. Check the answers
 you already gave in the chat against the new head too, and say which of them no longer hold.
 
 ## Links
@@ -485,8 +491,8 @@ Where links go in the file:
 - **The list of files that opens a part**: every file in it is a link to that file, and a directory is
   a link to the directory. This list is how the reviewer gets from your text to the code, and in a
   rendered file a link costs the reader nothing. Write each one as an explicit Markdown link whose
-  target is the local or the web link described above. A path relative to the repository root does not
-  resolve, because the explanation file lives outside the repository, and some viewers turn a bare path
+  target is the local or the web link described above. A path relative to the repository root opens
+  the copy in the working tree whether or not it matches the head, and some viewers turn a bare path
   in backticks into a link on their own and guess its location wrong.
 - **The components table**: the name of each component links to its definition, the class or the
   function with its lines, so that the reviewer can go from the table straight to the code of each
@@ -526,7 +532,8 @@ executes the change's code. Run them when the user asks.
 - No verdict, no severity ranking, no approval. Facts and pointers; the call is the reviewer's. This
   holds for design and style too: show the structure and the differences from the repository's
   conventions, and leave the grading to the reviewer.
-- Read-only towards the repository and the forge: no comments posted, no code changed. When the user wants
-  to leave a remark for the author, help word it and give the link to the place.
+- Read-only towards the repository and the forge: no comments posted, no code changed, and nothing
+  written into the working tree except the explanation file. When the user wants to leave a remark for
+  the author, help word it and give the link to the place.
 - Not a defect hunt. A likely bug you notice goes under "Questions for the author" with its evidence;
   for a systematic pass, suggest a code-review skill.
