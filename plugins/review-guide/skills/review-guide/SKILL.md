@@ -125,10 +125,13 @@ think, run the next one. The commands themselves take seconds. So spend fewer ro
   slowest of them finishes, and then nothing has run in parallel with you. A smaller, faster model is
   enough for this work. Give each one the SHAs, the file list, its question, the section of this skill
   it serves quoted word for word, and the shape of the answer: a list of findings, each with the file
-  and lines and, for conventions, the counterparts and their count, not a retelling. Ask each to also
-  write its answer to a file in the scratch directory, so that you can pick it up when you reach the
-  section that needs it, even if its report has not reached you yet. What comes back is a lead: check
-  each item you use against the code.
+  and lines and, for conventions, the counterparts and their count, not a retelling. The one that
+  checks the task gets the task's sources instead of your summary of them: its ID, the saved text, the
+  downloaded attachments and the links to its pages, so that it reads them itself. Ask each question
+  without your guess at the answer: a brief that asks "the task does not mention X, so is X beyond
+  it?" gets X back as beyond the task. Ask each to also write its answer to a file in the scratch
+  directory, so that you can pick it up when you reach the section that needs it, even if its report
+  has not reached you yet. What comes back is a lead: check each item you use against the code.
 - Write the parts yourself. They build on each other, and parts written by different agents do not.
 
 ## Understanding it before you explain it
@@ -139,9 +142,19 @@ path through it, what it stores, who calls it and who depends on it. Its README,
 are usually the fastest way in. When the change adds something new, find out what the system did about
 that need until now: a neighbouring mechanism, a manual step, nothing. That is the "before".
 
-**Then why.** Gather every stated reason: the description, the linked task (read it when you have a tool
-for the tracker), commit messages, design notes and documentation changed in the same request, the
-discussion. Check each reason against the code where the code can confirm it.
+**Then why.** Gather every stated reason: the description, the linked task, commit messages, design
+notes and documentation changed in the same request, the discussion. Check each reason against the code
+where the code can confirm it, and a reason that cites a document ("the spec now asks for this") against
+that document.
+
+The task is more than its text. Its images, such as a diagram of the data model, a sequence of calls or
+a mockup of a screen, often show what the text leaves out. The pages it links as its requirements, such
+as a spec, a design document or a parent issue, are part of it too, and a comment that says "follow the
+spec here" hands the requirements over to that page. Read all of them with whatever reaches them: the
+tracker's tool, a tool for the wiki, or a download of the attachment link into the scratch directory,
+opened as an image. When a source stays closed to you, because no tool reaches it or access is denied,
+note which one and what stays unchecked without it; the header of the explanation and the chat message
+say so.
 
 **Then the structure it builds.** For each component the change adds or reshapes, find out what it is
 responsible for; who creates it and how (a DI provider, `new` inside another component, a factory); how
@@ -198,6 +211,10 @@ Leave out a section that has nothing to say, and rename one when another name fi
 # <request title> (<link to the request>)
 <author> · <source> → <target> · head <short sha> · <N> files, +<A> −<D> · <pipeline>
 
+Sources besides the code: <the task with its comments, images and linked pages, design notes, …>.
+Not read: <each source you could not open, and what stays unchecked without it>; leave this line out
+when you read them all.
+
 ## Contents
 Links to every section and to every part of "What changed and why".
 
@@ -238,7 +255,9 @@ no longer applies gets one line saying so.
 ### Where the change departs from the task
 What the task or the description asks for or claims and the code does differently, does not do, or
 does beyond it. What matches the task stays out: the parts already say what the code does, and a list
-of confirmations here would only retell them.
+of confirmations here would only retell them. The task includes the pages it links as its
+requirements, so a change that its text does not mention but its spec asks for is not beyond it. A
+departure that rests on a document you could not read goes under "Questions for the author".
 
 ### Questions for the author
 What you noticed while reading and could not settle from the code, the task or the discussion, put as
@@ -296,9 +315,10 @@ the language of the file: back to the contents, and for a part also to the previ
 ```
 
 **The chat message** that goes with the file is short: the "In short" paragraph, the list of parts, the
-one or two things most worth checking, and a link to the file. It ends with one line offering what the
-reviewer may want next: a question about any place in the code or the text, or the order in which to
-read the code. Do not paste the explanation into the chat as well.
+one or two things most worth checking, the sources you could not read and what stays unchecked without
+them, and a link to the file. It ends with one line offering what the reviewer may want next: a
+question about any place in the code or the text, or the order in which to read the code. Do not paste
+the explanation into the chat as well.
 
 **Cutting the change into parts.** The reader will ask why these parts and why in this order, so the cut
 needs a principle they can see. The most useful one is the path of one unit of work: a request, a
