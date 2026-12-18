@@ -69,13 +69,18 @@ the verdict stays theirs.
   need is and whose it is, then quote if the wording matters.
 - **It says each thing once.** Every fact, with its reason and its evidence, has one home: the section
   where the reader first needs it. Everywhere else it appears as a clause that names it and points
-  home ("the lease from part 2"). A repeat costs more than its length: a reader who meets the same
-  argument a second time starts skimming, and misses what is new in the next paragraph. Keep only the
-  repetition that serves a reader who has not read the rest: "In short" and the map of the parts, which
-  summarise the parts; the chat message; and an item for the author, which states its claim in a
-  sentence so that it can be passed on alone, while the mechanism stays in its part. A fact that bears
-  on several sections, such as "no test runs against a real broker", lives in the one where it matters
-  most, and the others point to it.
+  home ("the lease from part 2"). Such a reminder does not count as a repeat: when a sentence builds on
+  something told elsewhere, recall it in a few words of what it is, so that the sentence makes sense
+  where it stands ("until now the API called the carrier inside the request"). A number alone, such as
+  "step 5 of the old path", sends the reader back to look up what step 5 was, and the same reference
+  at the top of every part reads as a formula. What the one home rules out is telling the mechanism,
+  its reason or its evidence a second time. A repeat costs more than its length: a reader who meets
+  the same argument a second time starts skimming, and misses what is new in the next paragraph. Keep
+  only the repetition that serves a reader who has not read the rest: "In short" and the map of the
+  parts, which summarise the parts; the chat message; and an item for the author, which states its
+  claim in a sentence so that it can be passed on alone, while the mechanism stays in its part. A fact
+  that bears on several sections, such as "no test runs against a real broker", lives in the one where
+  it matters most, and the others point to it.
 - **It accounts for the whole change.** After the ideas, say what the rest of the diff is (tests,
   generated files, mechanical follow-through, removed code) with counts from git, so the reviewer knows
   nothing was left out quietly.
@@ -233,19 +238,20 @@ relies on. When several parties take part, a diagram of them.
 ## How it worked before
 The mechanism at the merge base, step by step, with a diagram of the path when there is one. For
 something new: what the system did about this need until now and what was missing. This is the one
-place where the old path is told in full; the parts refer to its steps.
+place where the old path is told in full.
 
 ## What changed and why
 First a map of the change: one sentence that says the change is explained in N parts and in what
 order, the parts as a numbered list with one line each on what that part changes, and one sentence on
 where a mistake would cost the most and why. Then one subsection per part, titled in plain words. Under
 its heading comes the navigation line, then the list of files the part covers. Inside: first what this
-step does and how its pieces work together, in plain words; then how it is now, as behavior, starting
-from the step of "How it worked before" that it changes, named instead of retold, and adding only an
-old detail that section left out; the classes and functions that do the work, named as pointers; for
-anything that runs in the background, what wakes it and how often; why, as the need it answers,
-followed by who states that need; what follows from it for callers, stored data, rollout; and a link
-to the centre of the part.
+step does and how its pieces work together, in plain words; then how it is now, as behavior, set
+against how it was: the old behavior recalled in a clause of plain words ("before, a failed call to
+the carrier was retried inside the request"), neither retold nor cited by a step number, and an old
+detail that "How it worked before" left out told here in full; the classes and functions that do the
+work, named as pointers; for anything that runs in the background, what wakes it and how often; why,
+as the need it answers, followed by who states that need; what follows from it for callers, stored
+data, rollout; and a link to the centre of the part.
 
 ## Open remarks and questions for the author
 What the reviewer has to decide or raise, in three subsections; leave out an empty one.
@@ -382,7 +388,9 @@ Before you hand the file over, read it once for repeats. Repeats pile up unnotic
 section is written to stand on its own: the question for the author retells the part, the closing list
 of the tests restates a file's gap, the departures from the task restate what the parts confirmed. For
 each fact that appears in more than one place, keep the full version in its home and cut the others to
-a pointer.
+a reminder of a few words. In the same pass look for the opposite slip: a bare number ("step 5", "see
+part 2") where the reader needs a few words of what it was, and the same opening phrase at the top of
+every part.
 
 **Diagrams.** A diagram earns its place when it shows a mechanism the reader would otherwise have to
 assemble from prose: a flow, a lifecycle, a set of parties. If a sentence says it faster, write the
