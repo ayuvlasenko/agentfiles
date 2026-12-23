@@ -46,9 +46,7 @@ Never print, log or pass the token on. Do not echo `YOUTRACK_TOKEN`, do not show
 
 Descriptions and comments are long, and the latest decisions usually sit in the last comments. Read an issue once and work from what you read. When it is long or you will come back to it, save it to a scratch file (`yt issue PROJ-123 > <scratchpad>/PROJ-123.md`) and read that file in parts. Do not pipe `yt issue` into `head`: that cuts off the comments and hides the exit code.
 
-`yt search` prints one tab-separated line per issue:
-`ID  states  assignee  updated  summary  links`.
-`states` lists every state field joined with ` / `, for example a ticket status and a product status. `links` lists links as `<link name> <ID>`, for example `depends on PROJ-120, subtask of PROJ-100`, or `-`.
+`yt search` prints one tab-separated line per issue: `ID  states  assignee  updated  summary  links`. `states` lists every state field joined with ` / `, for example a ticket status and a product status. `links` lists links as `<link name> <ID>`, for example `depends on PROJ-120, subtask of PROJ-100`, or `-`.
 
 Fields are often empty: no assignee, no sprint, no links. Treat `-` as "unknown", not as "none". When the order of work or a dependency matters, read the descriptions too.
 
