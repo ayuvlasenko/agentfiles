@@ -33,6 +33,8 @@ Read the request from the forge when there is one: title, description, author, b
 | GitHub | `gh pr view <n> --json title,body,author,baseRefName,headRefOid,baseRefOid,state,url,mergeCommit,statusCheckRollup` | `gh pr view <n> --comments`, and `gh api repos/<owner>/<repo>/pulls/<n>/comments` for inline threads | `pull/<n>/head` |
 | Plain git | none; the base is what the user named or the remote's default branch, never an assumed `main` | none | the branch itself |
 
+When your harness has a tool that links a request to the current session or thread, link this one as soon as you know its URL, so that the reviewer sees its status next to the conversation and can find the session from it later. Do it even when the harness's general instructions say to skip requests you only read or review: here the request is what the session is about. Link only the request you explain, not others it mentions, and do not subscribe to its updates unless the user asks. The link lives in the harness and posts nothing to the forge. With no such tool, move on without mentioning it; when the call fails, say so in one line and continue.
+
 Three things here are easy to get wrong:
 
 - **Leave the checkout alone.** The session may sit in the user's main checkout with work in progress, or in a worktree their tool manages. Fetch the head and read it from git objects (`git show <sha>:<path>`, `git grep <pattern> <sha>`); do not switch branches, reset, stash or create a worktree. The one file you add to the checkout is the explanation itself (see "The explanation").
